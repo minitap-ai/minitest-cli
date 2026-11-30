@@ -1,8 +1,9 @@
 """Target names as the webapp shows them ("iPhone 17 · iOS 27", "Chrome 157 · Desktop")."""
 
 from minitest_cli.models.batch import BatchTargetView
+from minitest_cli.models.targets import tv_label
 
-OS_NAMES = {"ios": "iOS", "android": "Android"}
+OS_NAMES = {"ios": "iOS", "android": "Android", "vega": "Vega"}
 BROWSER_NAMES = {"chrome": "Chrome", "firefox": "Firefox", "edge": "Edge", "safari": "Safari"}
 CLOUD_DEVICES = {
     ("ios", "phone"): "iPhone",
@@ -47,7 +48,7 @@ def target_display_label(target: BatchTargetView) -> str:
     if target.browser or target.platform not in OS_NAMES:
         return _web_label(target)
     if target.device_type == "tv":
-        return "Android TV"
+        return tv_label(target.platform, target.backend)
     model = _device_name(target.ran_device_model)
     ran_os = _os_label(target.platform, target.ran_os_version)
     if model:

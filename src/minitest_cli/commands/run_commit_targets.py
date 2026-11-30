@@ -33,6 +33,13 @@ def build_commit_targets(
         return legacy, None
     device_types = {"ios": ios_device_type, "android": android_device_type}
     reject_legacy_overlap(specs, device_types)
+    for spec in specs:
+        if spec.platform == "vega" and not spec.build:
+            print_error(
+                f"--target {spec.describe()}: Minitap does not build Vega apps from a commit;"
+                " upload the x86_64 .vpkg and add build=<id> to the target."
+            )
+            raise typer.Exit(code=1)
     built = [spec.platform for spec in specs if not (spec.native and spec.build)]
     scope = platforms or list(dict.fromkeys(built))
     if not scope:

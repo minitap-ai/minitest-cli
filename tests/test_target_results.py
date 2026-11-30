@@ -7,6 +7,7 @@ import pytest
 from minitest_cli.commands.target_summary import platform_lines
 from minitest_cli.models.batch import BatchTargetView
 from minitest_cli.models.target_labels import target_display_label
+from minitest_cli.models.targets import target_label
 
 
 def _target(**fields: Any) -> BatchTargetView:
@@ -42,6 +43,30 @@ class TestTargetLabel:
             ),
             (
                 {
+                    "platform": "android",
+                    "label": "Android",
+                    "backend": "physical",
+                    "deviceType": "tv",
+                    "ranDeviceModel": "AFTKRT",
+                },
+                "Fire TV",
+            ),
+            (
+                {
+                    "platform": "ios",
+                    "backend": "cloud",
+                    "deviceType": "tv",
+                    "ranDeviceModel": "Apple TV 4K (simulator)",
+                    "ranOsVersion": "26.2",
+                },
+                "Apple TV · Simulator",
+            ),
+            (
+                {"platform": "vega", "label": "Vega", "backend": "cloud", "deviceType": "tv"},
+                "Fire TV · Vega · Simulator",
+            ),
+            (
+                {
                     "platform": "web",
                     "label": "Chrome · Desktop",
                     "browser": "chrome",
@@ -59,6 +84,27 @@ class TestTargetLabel:
     )
     def test_label_names_the_device_and_version(self, fields, label):
         assert target_display_label(_target(**fields)) == label
+
+
+class TestTvLabels:
+    @pytest.mark.parametrize(
+        "platform,label",
+        [
+            ("android", "Android TV"),
+            ("ios", "Apple TV · Simulator"),
+            ("vega", "Fire TV · Vega · Simulator"),
+        ],
+    )
+    def test_tv_target_label_names_the_tv(self, platform, label):
+        assert target_label(platform, None, None, "tv") == label
+
+    def test_a_vega_lane_without_a_target_reads_vega(self):
+        assert target_label("vega", None, None) == "Vega"
+
+    def test_platform_line_names_vega(self):
+        lines = platform_lines([_target(platform="vega", deviceType="tv")])
+
+        assert lines[0].startswith("Vega: pending")
 
 
 class TestPlatformLine:

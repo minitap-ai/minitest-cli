@@ -31,6 +31,7 @@ class RunPlatform(StrEnum):
     ios = "ios"
     android = "android"
     web = "web"
+    vega = "vega"
 
 
 def _srp_cancel_path(app_id: str, srp_id: str | None) -> str:
@@ -87,7 +88,7 @@ def cancel(
     run_id: Annotated[str, typer.Argument(help="Run ID to cancel.")],
     platform: Annotated[
         RunPlatform | None,
-        typer.Option("--platform", help="Only cancel this platform (ios, android or web)."),
+        typer.Option("--platform", help="Only cancel this platform (ios, android, web or vega)."),
     ] = None,
     target_id: Annotated[
         str | None,

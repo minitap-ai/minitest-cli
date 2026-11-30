@@ -5,12 +5,17 @@ from typing import Any
 from minitest_cli.commands.schedules_spec import fail
 from minitest_cli.models.target_spec import VIEWPORTS, TargetSpec
 
+# Platforms with --<platform>-build / --<platform>-branch flags; a Vega TV takes its latest build.
+_FLAG_LANES = ("ios", "android")
+
 
 def schedule_target(spec: TargetSpec) -> dict[str, Any]:
     if spec.build:
+        lane = spec.platform in _FLAG_LANES
+        flags = f"--{spec.platform}-build, --{spec.platform}-branch or " if lane else ""
         fail(
-            f"--target {spec.describe()}: a schedule takes its builds from --{spec.platform}-build,"
-            f" --{spec.platform}-branch or the latest build; drop build=."
+            f"--target {spec.describe()}: a schedule takes its builds from {flags}the latest"
+            " build; drop build=."
         )
     if spec.version:
         fail(f"--target {spec.describe()}: schedules do not take a browser version yet.")

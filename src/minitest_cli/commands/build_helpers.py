@@ -70,14 +70,17 @@ def resolve_app() -> tuple[Settings, str, bool]:
 class Platform(StrEnum):
     ios = "ios"
     android = "android"
+    vega = "vega"
 
 
+# An Apple TV build is an iOS-platform .app.zip (tvOS Simulator); a Fire TV Vega build a .vpkg.
 PLATFORM_EXTENSIONS: dict[str, Platform] = {
     ".aab": Platform.android,
     ".ipa": Platform.ios,
     ".apk": Platform.android,
     ".apks": Platform.android,
     ".app.zip": Platform.ios,
+    ".vpkg": Platform.vega,
 }
 
 
@@ -105,7 +108,7 @@ def detect_platform(file_path: Path) -> str:
     if platform is None:
         print_error(
             f"Cannot detect platform from extension '{suffix}'. "
-            "Use --platform to specify ios or android."
+            "Use --platform to specify ios, android or vega."
         )
         raise typer.Exit(code=1)
     return platform

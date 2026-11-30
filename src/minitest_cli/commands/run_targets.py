@@ -115,9 +115,9 @@ def _spec_targets(
     for spec in specs:
         build = spec.build or (builds.get(spec.platform) if spec.native else None)  # pyright: ignore[reportArgumentType]
         if spec.native and build is None:
+            flag = f"pass --{spec.platform}-build <id> or " if spec.platform in builds else ""
             print_error(
-                f"--target {spec.describe()} needs a build: pass --{spec.platform}-build <id>"
-                " or add build=<id> to the target."
+                f"--target {spec.describe()} needs a build: {flag}add build=<id> to the target."
             )
             raise typer.Exit(code=1)
         targets.append(spec.to_batch_target(build))

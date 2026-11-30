@@ -8,6 +8,7 @@ _PLATFORM_LABELS: dict[str, str] = {
     "android": "Android",
     "ios": "iOS",
     "web": "Web",
+    "vega": "Vega",
 }
 
 

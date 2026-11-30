@@ -382,3 +382,38 @@ class TestTargets:
         assert result.exit_code == 1
         assert "drop build=" in " ".join(result.output.split())
         assert backend.sent("PATCH", f"{SCHEDULES}/{SAVED_ID}") == []
+
+    def test_a_tv_app_schedule_runs_on_apple_tv_and_vega_with_their_latest_builds(self, tmp_path):
+        backend = FakeBackend()
+
+        result = _invoke(
+            tmp_path,
+            backend,
+            ["create", "--name", "tv nightly", "--at", "03:00", "--slack-channel", "C0MINITAP",
+             "--target", "platform=ios,device=tv", "--target", "platform=vega,device=tv"],
+        )  # fmt: skip
+
+        assert result.exit_code == 0, result.output
+        sent = backend.sent("POST", SCHEDULES)[0]
+        assert sent["targets"] == [
+            {"platform": "ios", "backend": "cloud", "deviceType": "tv"},
+            {"platform": "vega", "backend": "cloud", "deviceType": "tv"},
+        ]
+        assert sent["buildSources"] == {"ios": {"mode": "latest"}, "vega": {"mode": "latest"}}
+        out = " ".join(result.output.split())
+        assert "Apple TV · Simulator (latest build)" in out
+        assert "Fire TV · Vega · Simulator (latest build)" in out
+
+    def test_a_vega_build_in_the_target_points_at_the_latest_build(self, tmp_path):
+        backend = FakeBackend()
+
+        result = _invoke(
+            tmp_path,
+            backend,
+            ["update", SAVED_ID, "--target", f"platform=vega,device=tv,build={BUILD_ID}"],
+        )
+
+        assert result.exit_code == 1
+        out = " ".join(result.output.split())
+        assert "takes its builds from the latest build; drop build=" in out
+        assert "--vega-build" not in out

@@ -88,7 +88,8 @@ async def _fetch(settings: Settings, tenant: str | None) -> dict[str, Any]:
 def catalog(tenant: TenantOpt = None) -> None:
     """List cloud devices with their OS versions, the farm's physical models, and browser versions.
 
-    Pass --app to scope it to one app's platforms (a TV app runs on Android TV only).
+    Pass --app to scope it to one app's platforms (a TV app runs on its TVs only: Android
+    TV, the Apple TV simulator, the Fire TV Vega simulator).
     """
     settings = get_settings()
     require_auth(settings)

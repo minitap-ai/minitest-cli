@@ -18,6 +18,7 @@ class Family(StrEnum):
     web = "web"
     ios = "ios"
     android = "android"
+    vega = "vega"
 
 
 FromFileOpt = Annotated[
@@ -165,7 +166,7 @@ DropOpt = Annotated[
     list[Family] | None,
     typer.Option(
         "--drop",
-        help="Stop running on web, ios or android (repeatable).",
+        help="Stop running on web, ios, android or vega (repeatable).",
         rich_help_panel=Where,
     ),
 ]

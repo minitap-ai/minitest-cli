@@ -98,6 +98,9 @@ minitest --app <app-id> build upload ./app-release.apk
 minitest --app <app-id> build upload ./app-release.apks
 # An Android App Bundle (.aab) works for both emulators and physical phones
 minitest --app <app-id> build upload ./app-release.aab
+# TV apps: a zipped tvOS Simulator .app for Apple TV, the x86_64 .vpkg for Fire TV (Vega)
+minitest --app <tv-app-id> build upload ./MyTVApp.app.zip
+minitest --app <tv-app-id> build upload ./build/x86_64-release/mytvapp_x86_64.vpkg
 
 # Run tests
 minitest --app <app-id> run all --web
@@ -133,9 +136,9 @@ objects with the same keys). Its value is comma-separated `key=value` pairs:
 
 | Key | Values |
 | --- | --- |
-| `platform` | `ios`, `android`, `web` (required) |
+| `platform` | `ios`, `android`, `vega`, `web` (required) |
 | `backend` | `cloud` (default), `physical` |
-| `device` | `phone` (default), `tablet`, `tv` (Android only) |
+| `device` | `phone` (default), `tablet`, `tv` (TV apps, see below) |
 | `model` | an exact farm model, e.g. `iPhone 13` (needs `backend=physical`) |
 | `os` | an OS version, e.g. `27` (`27.0` reads as `27`) |
 | `browser` | `chrome`, `edge`, `firefox` |
@@ -148,12 +151,29 @@ minitest --app <app-id> targets catalog          # what the workspace can ask fo
 minitest --app <app-id> run all --ios-build <id> --target platform=ios,os=26 --target platform=ios,os=27
 minitest --app <app-id> run all --ios-build <device-build-id> --target "platform=ios,backend=physical,model=iPhone 13"
 minitest --app <app-id> run all --target platform=web,browser=chrome,version=157,viewport=desktop
+minitest --app <tv-app-id> run all --ios-build <tvos-sim-build-id> --target platform=ios,device=tv
+minitest --app <tv-app-id> run all --target platform=vega,device=tv,build=<vpkg-build-id>
 ```
 
-Builds still come from `--ios-build` / `--android-build` or the commit. A
+A TV app (`formFactor: tv`) runs on TVs only, one per platform it targets:
+
+| `--target` | Runs on | Label |
+| --- | --- | --- |
+| `platform=android,device=tv` | Android TV emulator | `Android TV` |
+| `platform=ios,device=tv` | Apple TV simulator (cloud only) | `Apple TV · Simulator` |
+| `platform=vega,device=tv` | Fire TV Vega Virtual Device (cloud only) | `Fire TV · Vega · Simulator` |
+
+`platform=vega` always needs `device=tv`, and Apple TV / Vega refuse
+`backend=physical` (no physical Apple TV or Vega device yet). Upload an Apple TV
+build as a zipped tvOS Simulator `.app` (Xcode's "Sign to Run Locally") and a
+Vega build as the `x86_64` `.vpkg`: `build upload` refuses an `aarch64` or
+`armv7` `.vpkg` before sending it. Each TV platform is enabled per workspace.
+
+Builds still come from `--ios-build` / `--android-build` or the commit (a
+Vega target carries `build=`). A
 platform named by a `--target` gets exactly those targets (don't add its
 `--*-device-type` / `--*-physical`); the other platforms keep the legacy flags.
-Several devices on one platform, browser versions and Android TV depend on
+Several devices on one platform, browser versions and TVs depend on
 your workspace: when one is off, the run is refused with a message that says
 which. Results show one row per target (`iPhone 17 · iOS 27`,
 `Chrome 157 · Desktop`) and one line per platform

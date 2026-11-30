@@ -19,6 +19,7 @@ class IssuePlatform(StrEnum):
     ios = "ios"
     android = "android"
     web = "web"
+    vega = "vega"
 
 
 class IssueCriticality(StrEnum):

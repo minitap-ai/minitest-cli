@@ -24,6 +24,7 @@ from minitest_cli.commands.build_bundle import print_uploaded_build
 from minitest_cli.commands.build_commit import from_commit
 from minitest_cli.commands.build_get import get
 from minitest_cli.commands.build_signing import signing_certificate
+from minitest_cli.commands.build_tv import check_tv_upload
 from minitest_cli.commands.build_upload import upload_build
 from minitest_cli.commands.build_fix_prompts import print_fix_prompts, redacted_payload
 from minitest_cli.models import BuildListResponse, BuildResponse
@@ -43,9 +44,10 @@ def upload(
         Path,
         typer.Argument(
             help=(
-                "Path to the build file (.apk, .apks, .aab, .ipa or .app.zip). A Simulator"
-                " build for iOS or an emulator-compatible Android build, unless --physical."
-                " An .aab works for both emulators and physical phones."
+                "Path to the build file (.apk, .apks, .aab, .ipa, .app.zip or .vpkg). A"
+                " Simulator build for iOS or Apple TV, an emulator-compatible Android build"
+                " or an x86_64 Fire TV Vega .vpkg, unless --physical. An .aab works for both"
+                " emulators and physical phones."
             ),
             exists=True,
             readable=True,
@@ -73,13 +75,15 @@ def upload(
         ),
     ] = True,
 ) -> None:
-    """Upload a build file (.apk, .apks or .aab for Android, .ipa or .app.zip for iOS).
+    """Upload a build file (.apk, .apks or .aab for Android, .ipa or .app.zip for iOS, .vpkg).
 
     By default builds are checked for virtual devices:
 
     \b
     - iOS: provide a Simulator build (.ipa or .app.zip built for the iOS Simulator).
     - Android: provide an emulator-compatible .apk or .apks archive, or an .aab.
+    - Apple TV: a zipped tvOS Simulator .app (Xcode's "Sign to Run Locally").
+    - Fire TV (Vega): the x86_64 .vpkg (build/x86_64-release/<app>_x86_64.vpkg).
 
     An .aab is converted into APKs signed with your workspace's Minitap key
     (Play Asset Delivery packs included); the command waits for it unless
@@ -95,6 +99,7 @@ def upload(
     """
     settings, app_id, json_mode = resolve_app()
     resolved_platform = platform.value if platform else detect_platform(file)
+    check_tv_upload(file, resolved_platform, physical=physical)
     is_bundle = file.suffix.lower() == ".aab"
 
     async def _run() -> BuildResponse:

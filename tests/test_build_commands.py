@@ -84,6 +84,16 @@ class TestDetectPlatform:
         f.touch()
         assert detect_platform(f) == "android"
 
+    def test_vpkg_returns_vega(self, tmp_path: Path) -> None:
+        f = tmp_path / "mytvapp_x86_64.VPKG"
+        f.touch()
+        assert detect_platform(f) == "vega"
+
+    def test_tvos_simulator_app_zip_stays_ios(self, tmp_path: Path) -> None:
+        f = tmp_path / "MyTVApp.app.zip"
+        f.touch()
+        assert detect_platform(f) == "ios"
+
     def test_unknown_extension_exits(self, tmp_path: Path) -> None:
         f = tmp_path / "build.zip"
         f.touch()
@@ -649,3 +659,51 @@ class TestUploadBundle:
         assert result.exit_code == 0
         assert json.loads(result.output)["status"] == "pending"
         client.get.assert_not_called()
+
+
+class TestTvUpload:
+    def _upload(self, tmp_path: Path, name: str, *extra: str):
+        build_file = tmp_path / name
+        build_file.write_bytes(b"(\xb5/\xfd-vpkg")
+        client = _mock_upload_client(
+            _mock_response(200, {**_UPLOAD_RESPONSE, "platform": "vega", "originalName": name})
+        )
+        with patch("minitest_cli.commands.build.ApiClient", return_value=client):
+            result = _run_with_context(
+                ["upload", str(build_file), *extra], _make_settings(tmp_path), json_mode=True
+            )
+        return result, client
+
+    def test_upload_x86_64_vpkg_posts_platform_vega(self, tmp_path: Path) -> None:
+        result, client = self._upload(tmp_path, "mytvapp_x86_64.vpkg")
+
+        assert result.exit_code == 0, result.output
+        assert client.upload_file.call_args[1]["data"] == {"platform": "vega"}
+        assert json.loads(result.output)["platform"] == "vega"
+
+    @pytest.mark.parametrize("arch", ["aarch64", "armv7"])
+    def test_upload_arm_vpkg_is_refused_before_sending(self, tmp_path: Path, arch: str) -> None:
+        result, client = self._upload(tmp_path, f"mytvapp_{arch}.vpkg")
+
+        assert result.exit_code == 1
+        out = " ".join(result.output.split())
+        assert f"built for {arch}" in out
+        assert "x86_64-release/<app>_x86_64.vpkg" in out
+        client.upload_file.assert_not_called()
+
+    def test_upload_vpkg_for_physical_devices_is_refused(self, tmp_path: Path) -> None:
+        result, client = self._upload(tmp_path, "mytvapp_x86_64.vpkg", "--physical")
+
+        assert result.exit_code == 1
+        assert "Physical Fire TV (Vega) devices are not available yet" in " ".join(
+            result.output.split()
+        )
+        client.upload_file.assert_not_called()
+
+    def test_upload_help_lists_tv_builds(self) -> None:
+        result = runner.invoke(build_app, ["upload", "--help"])
+
+        out = " ".join(result.output.split())
+        assert result.exit_code == 0
+        assert ".app.zip or .vpkg" in out
+        assert "Fire TV (Vega): the x86_64 .vpkg" in out

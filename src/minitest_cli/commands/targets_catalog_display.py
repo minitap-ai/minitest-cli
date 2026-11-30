@@ -6,6 +6,7 @@ from minitest_cli.commands.target_rules import BROWSERS
 from rich.console import Console
 from rich.table import Table
 
+from minitest_cli.models.targets import TV_PLATFORMS, tv_label
 from minitest_cli.utils.output import err_console, print_info
 
 _SCREENS = {"pc": "desktop", "tablet": "tablet", "mobile": "mobile"}
@@ -19,12 +20,24 @@ def _scoped(platform: str, app: dict[str, Any] | None) -> bool:
     return app is None or not app.get("platforms") or platform in app["platforms"]
 
 
+def _tv_app(app: dict[str, Any] | None) -> bool:
+    return bool(app and app.get("formFactor") == "tv")
+
+
+def _tvs(app: dict[str, Any] | None) -> list[str]:
+    """The TV platforms of a TV app, in launcher order; Android alone for an older app record."""
+    if not _tv_app(app):
+        return []
+    platforms = (app or {}).get("platforms") or ["android"]
+    return [p for p in TV_PLATFORMS if p in platforms]
+
+
 def _cloud_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[list[str]]:
-    tv_app = bool(app and app.get("formFactor") == "tv")
+    tv_app = _tv_app(app)
     rows = []
     for device in catalog.get("cloud", []):
         platform, form = device["platform"], device["formFactor"]
-        if not _scoped(platform, app) or (tv_app and platform == "android"):
+        if not _scoped(platform, app) or (tv_app and platform in TV_PLATFORMS):
             continue
         available = "yes" if device.get("available") else device.get("unavailableReason") or "no"
         spec = f"platform={platform}" + (f",device={form}" if form != "phone" else "")
@@ -37,17 +50,16 @@ def _cloud_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[lis
                 "-" if not device.get("available") else f"{spec},os={os}" if os else spec,
             ]
         )
-    if tv_app:
-        rows.append(["Android TV", "-", "yes", "platform=android,device=tv"])
+    rows += [[tv_label(p), "-", "yes", f"platform={p},device=tv"] for p in _tvs(app)]
     return rows
 
 
 def _physical_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[list[str]]:
-    tv_app = bool(app and app.get("formFactor") == "tv")
+    tv_app = _tv_app(app)
     rows = []
     for entry in catalog.get("physical", []):
         platform = entry.get("platform", "")
-        if not _scoped(platform, app) or (tv_app and platform == "android"):
+        if not _scoped(platform, app) or (tv_app and platform in TV_PLATFORMS):
             continue
         for model in entry.get("models", []):
             name = model.get("model", "")

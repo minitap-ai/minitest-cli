@@ -31,10 +31,12 @@ TargetOpt = Annotated[
     typer.Option(
         "--target",
         help=(
-            "A target as key=value pairs, repeatable: platform (ios|android|web, required),"
-            " backend (cloud|physical), device (phone|tablet|tv), model, os, browser"
-            " (chrome|edge|firefox), version (browser major), viewport (desktop|tablet|mobile),"
-            ' build. E.g. platform=ios,os=27 or "platform=ios,backend=physical,model=iPhone 13".'
+            "A target as key=value pairs, repeatable: platform (ios|android|vega|web,"
+            " required), backend (cloud|physical), device (phone|tablet|tv; tv on a TV app:"
+            " Android TV, Apple TV simulator, Fire TV Vega simulator with platform=vega),"
+            " model, os, browser (chrome|edge|firefox), version (browser major), viewport"
+            " (desktop|tablet|mobile), build. E.g. platform=ios,os=27 or"
+            ' "platform=ios,backend=physical,model=iPhone 13".'
         ),
     ),
 ]
@@ -72,7 +74,7 @@ def to_spec(raw: dict[str, object]) -> TargetSpec:
         if value is not None and str(value).strip()
     }
     if "platform" not in values:
-        raise TargetSpecError("platform is required (ios, android or web)")
+        raise TargetSpecError("platform is required (ios, android, vega or web)")
     return check_spec(TargetSpec(**values))
 
 

@@ -7,7 +7,12 @@ from dataclasses import replace
 import typer
 
 from minitest_cli.models.target_spec import VIEWPORTS, TargetSpec
-from minitest_cli.models.targets import PLATFORMS, TARGET_DEVICES, BatchTarget
+from minitest_cli.models.targets import (
+    CLOUD_ONLY_TVS,
+    PLATFORMS,
+    TARGET_DEVICES,
+    BatchTarget,
+)
 from minitest_cli.utils.output import print_error
 
 BROWSERS = ("chrome", "edge", "firefox")
@@ -52,10 +57,17 @@ def _cloud_os(os: str) -> str:
     return major if rest.strip("0.") == "" else os
 
 
+def _check_tv(spec: TargetSpec) -> None:
+    if spec.platform == "vega" and spec.device != "tv":
+        raise TargetSpecError("platform=vega needs device=tv: Vega runs on Fire TV only")
+    name = CLOUD_ONLY_TVS.get(spec.platform)
+    if spec.device == "tv" and name and spec.backend == "physical":
+        raise TargetSpecError(f"{name} runs on simulators only for now: drop backend=physical")
+
+
 def _check_native(spec: TargetSpec) -> TargetSpec:
     _forbid(spec, ("browser", "version", "viewport"), "only applies to platform=web")
-    if spec.device == "tv" and spec.platform != "android":
-        raise TargetSpecError("device=tv needs platform=android")
+    _check_tv(spec)
     if spec.backend == "physical":
         if spec.device is not None:
             raise TargetSpecError("device only applies to cloud devices: use model= instead")

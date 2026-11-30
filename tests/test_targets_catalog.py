@@ -82,7 +82,9 @@ class TestCatalog:
 APP = "a0d9820f-5136-4f70-b46b-e5966f56bfb5"
 
 
-def _app_handler(request: httpx.Request) -> httpx.Response:
+def _app_handler(
+    request: httpx.Request, platforms: tuple[str, ...] = ("android",)
+) -> httpx.Response:
     path = request.url.path
     if path == "/api/v1/apps":
         return httpx.Response(
@@ -90,7 +92,9 @@ def _app_handler(request: httpx.Request) -> httpx.Response:
         )
     if path == f"/api/v1/tenants/{TENANT}/apps/{APP}":
         detail = {"id": APP, "tenantId": TENANT, "name": "Molotov", "slug": "molotov"}
-        return httpx.Response(200, json={**detail, "platforms": ["android"], "formFactor": "tv"})
+        return httpx.Response(
+            200, json={**detail, "platforms": list(platforms), "formFactor": "tv"}
+        )
     if path == "/api/v1/targets/catalog":
         return httpx.Response(200, json=CATALOG)
     assert path == f"/api/v1/apps/{APP}/physical-devices"
@@ -112,3 +116,18 @@ class TestAppCatalog:
         assert "platform=android,device=tv" in out
         assert "Android phone" not in out
         assert "iPhone ·" not in out and "platform=ios" not in out
+
+    def test_a_tv_app_on_three_platforms_lists_one_tv_each(self, tmp_path):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return _app_handler(request, platforms=("android", "ios", "vega"))
+
+        with cli_context(make_settings(tmp_path), json_mode=False), routed(handler):
+            result = runner.invoke(targets_catalog.app, [], env={"COLUMNS": "200"})
+
+        assert result.exit_code == 0, result.output
+        out = " ".join(result.output.split())
+        assert "Android TV" in out and "platform=android,device=tv" in out
+        assert "Apple TV · Simulator" in out and "platform=ios,device=tv" in out
+        assert "Fire TV · Vega · Simulator" in out and "platform=vega,device=tv" in out
+        assert "iPhone ·" not in out and "platform=ios,os=" not in out
+        assert "backend=physical" not in out

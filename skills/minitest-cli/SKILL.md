@@ -923,8 +923,8 @@ until then.
 ### 4. Upload native builds
 
 For iOS/Android apps, upload your build artifact. The platform is auto-detected
-from the file extension: `.ipa` / `.app.zip` (iOS), `.apk` / `.apks` / `.aab`
-(Android). Web apps do **not** upload builds; create the app with
+from the file extension: `.ipa` / `.app.zip` (iOS, Apple TV), `.apk` / `.apks` /
+`.aab` (Android), `.vpkg` (Fire TV Vega). Web apps do **not** upload builds; create the app with
 `--platform web --web-url ...` and run the web lane with `--web`.
 
 > **Builds that fit the device:**
@@ -942,11 +942,20 @@ from the file extension: `.ipa` / `.app.zip` (iOS), `.apk` / `.apks` / `.aab`
 > - **Android `.apk` / `.apks`:** cloud emulators run `x86_64` natively and
 >   `arm64-v8a` through translation (slower); physical phones need `arm64-v8a`
 >   (or `armeabi-v7a`). An x86_64-only build cannot run on phones.
+> - **Apple TV (TV apps):** a zipped **tvOS Simulator** `.app` (Xcode's default
+>   "Sign to Run Locally"; an unsigned build breaks the keychain). A tvOS build
+>   on a phone app, or an iOS build on a TV app, is refused.
+> - **Fire TV Vega (TV apps):** the **`x86_64`** `.vpkg`
+>   (`build/x86_64-release/<app>_x86_64.vpkg`): the cloud Vega simulator is
+>   x86_64, so `build upload` refuses an `aarch64` / `armv7` `.vpkg` (exit 1) and
+>   there is no `--physical` Vega build yet.
 
 ```bash
 minitest --json --app <app_id> build upload ./app-release.aab
 minitest --json --app <app_id> build upload ./app-release.apk
 minitest --json --app <app_id> build upload ./MyApp.ipa
+minitest --json --app <tv_app_id> build upload ./MyTVApp.app.zip     # Apple TV
+minitest --json --app <tv_app_id> build upload ./build/x86_64-release/mytvapp_x86_64.vpkg
 minitest --json --app <app_id> build list --platform ios --page-size 1
 ```
 
@@ -958,9 +967,9 @@ Emulator build on emulators (falling back to the arm64 build if needed). If one
 build failed to convert (e.g. a bundle with no arm64 code has no Phone build),
 the other still works; `variants[].errorSummary` says why.
 
-Pass `--platform ios|android` to `build upload` when the filename does not end
-in `.ipa` / `.apk` / `.apks` / `.aab` / `.app.zip` and auto-detection cannot
-fire.
+Pass `--platform ios|android|vega` to `build upload` when the filename does not
+end in `.ipa` / `.apk` / `.apks` / `.aab` / `.app.zip` / `.vpkg` and
+auto-detection cannot fire.
 
 **Physical devices.** If the workspace has physical devices enabled, start the
 run with `--ios-physical` / `--android-physical`. iOS needs a device build
@@ -1063,7 +1072,7 @@ nonselected OS is an error. These options are native-cloud only, not for
 physical devices, web/mobile-web targets, or Edge.
 
 With the legacy flags a run has **one device per OS**. To pick the device, its OS
-version, a farm model, a browser version, Android TV, or **several devices per
+version, a farm model, a browser version, a TV, or **several devices per
 platform**, use `--target` (see "Run targets" below). Tablet labels are
 `iOS · Tablet` / `Android · Tablet`; phone labels remain `iOS` / `Android`.
 Per-run choices do not change app defaults. An iPhone-only build may run on iPad
@@ -1081,9 +1090,9 @@ same spec is read by the minitest-trigger GitHub Action's `targets:` input.
 
 | Key | Values | Notes |
 | --- | --- | --- |
-| `platform` | `ios`, `android`, `web` | required |
-| `backend` | `cloud` (default), `physical` | `physical` is native only |
-| `device` | `phone` (default), `tablet`, `tv` | cloud only; `tv` is Android only |
+| `platform` | `ios`, `android`, `vega`, `web` | required; `vega` needs `device=tv` |
+| `backend` | `cloud` (default), `physical` | `physical` is native only, not Apple TV / Vega |
+| `device` | `phone` (default), `tablet`, `tv` | cloud only; `tv` on a TV app, with `android`, `ios` or `vega` |
 | `model` | e.g. `iPhone 13` | needs `backend=physical`: one exact farm model |
 | `os` | e.g. `27` (`27.0` is read as `27`) | cloud: a major from the catalog; physical: needs `model` |
 | `browser` | `chrome`, `edge`, `firefox` | web only |
@@ -1114,6 +1123,10 @@ minitest --json --app <app_id> run from-commit <full_sha> \
 
 # The same targets from a file: a JSON list of objects with the same keys
 minitest --json --app <app_id> run all --ios-build <id> --targets-file targets.json
+
+# A TV app on Apple TV (tvOS Simulator build) and Fire TV Vega (x86_64 .vpkg)
+minitest --json --app <tv_app_id> run all --ios-build <tvos_sim_build_id> \
+  --target platform=ios,device=tv --target platform=vega,device=tv,build=<vpkg_build_id>
 ```
 
 Rules (checked before anything is sent, then again by the server):
@@ -1127,19 +1140,27 @@ Rules (checked before anything is sent, then again by the server):
 - On `from-commit`, a target without `build=` is built from the commit; one with
   `build=` must be on a platform the commit does not build. `--platform` defaults
   to the platforms of the unpinned targets.
-- A TV app (`formFactor: tv`) runs every Android target on Android TV.
+- A TV app (`formFactor: tv`) runs on TVs only, one per platform it targets:
+  `platform=android,device=tv` (Android TV emulator, `Android TV`),
+  `platform=ios,device=tv` (Apple TV simulator, `Apple TV · Simulator`) and
+  `platform=vega,device=tv` (Vega Virtual Device, `Fire TV · Vega · Simulator`).
+  `targets catalog --app` lists exactly those. Apple TV and Vega are cloud only
+  (`backend=physical` is refused); a Vega target has no `--vega-build` flag, so
+  give it `build=`. A farm Fire OS stick is labelled `Fire TV`.
 - The same target listed twice is refused.
 
 The server refuses, and the CLI explains (exit 3, never a traceback):
 several devices on one platform, or several versions of one browser, when the
 workspace does not have it (`run-targets-multi-device`); a browser `version` when
-browser versions are off; Android TV or tablets when they are off; an OS or a
+browser versions are off; Android TV, Apple TV, Fire TV Vega or tablets when they
+are off; an OS or a
 browser version the catalog does not offer. Pick values from `targets catalog`.
 
 Results are per target: `batch get`, `run from-commit` and the batch summary of
 `run start --tag` / `run all` print one row per target, named as the webapp
 names it (`iPhone 17 · iOS 27`, `iPhone 13 · iOS 18.7`, `Chrome 157 · Desktop`,
-`Android TV`), plus one line per platform: `iOS: critical · 1 critical · 2 warnings
+`Android TV`, `Apple TV · Simulator`, `Fire TV · Vega · Simulator`), plus one
+line per platform: `iOS: critical · 1 critical · 2 warnings
 (2 targets)`, the worst target winning (errored > critical > warning > passed >
 skipped). In `--json`, each entry of `targets` carries `targetId`, `label`,
 `platform`, `backend`, `deviceType`, `deviceModels`, `osVersion`,
@@ -1770,6 +1791,8 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Upload native build | `minitest --json --app ID build upload ./app.apk`                                        |
 | Upload Android bundle (emulators + phones) | `minitest --json --app ID build upload ./app.aab` (CLI 0.38.1+)  |
 | Upload device build (physical) | `minitest --json --app ID build upload ./app.ipa --physical`                  |
+| Upload a TV build   | `minitest --json --app ID build upload ./MyTVApp.app.zip` (Apple TV) / `./app_x86_64.vpkg` (Fire TV Vega) |
+| Run a TV app        | `minitest --json --app ID run all --ios-build X --target platform=ios,device=tv --target platform=vega,device=tv,build=Y` |
 | Run on physical devices | `minitest --json --app ID run all --ios-build BID --ios-physical` / `--android-build BID --android-physical` |
 | List builds         | `minitest --json --app ID build list [--platform P] [--status S] [--kind K]`            |
 | Get one build       | `minitest --json --app ID build get <build_id>`                                          |

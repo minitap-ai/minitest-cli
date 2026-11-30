@@ -17,6 +17,7 @@ BATCHES = f"/api/v1/apps/{APP}/batches"
 SIM = "5c4ed000-0000-4000-8000-00000000b001"
 DEVICE = "5c4ed000-0000-4000-8000-00000000b002"
 APK = "5c4ed000-0000-4000-8000-00000000b003"
+VPKG = "5c4ed000-0000-4000-8000-00000000b004"
 SHA = "a" * 40
 
 
@@ -118,6 +119,19 @@ class TestTargetsInTheBatchBody:
             {"platform": "android", "buildId": APK, "deviceType": "tv"},
         ]
 
+    def test_apple_tv_and_vega_targets_run_on_their_simulators(self, tmp_path):
+        result, backend = _run(
+            tmp_path,
+            ["all", "--ios-build", SIM, "--target", "platform=ios,device=tv",
+             "--target", f"Platform=Vega,Device=TV,build={VPKG}"],
+        )  # fmt: skip
+
+        assert result.exit_code == 0, result.output
+        assert backend.bodies[0]["targets"] == [
+            {"platform": "ios", "buildId": SIM, "deviceType": "tv"},
+            {"platform": "vega", "buildId": VPKG, "deviceType": "tv"},
+        ]
+
     def test_legacy_flags_send_what_they_always_sent(self, tmp_path):
         result, backend = _run(tmp_path, ["all", "--ios-build", SIM, "--android-build", APK])
 
@@ -133,7 +147,21 @@ class TestTargetsRefusedLocally:
         "args,message",
         [
             (["--target", "platform=ios,model=iPhone 13"], "model needs backend=physical"),
-            (["--target", "platform=ios,device=tv"], "device=tv needs platform=android"),
+            (["--target", "platform=vega"], "platform=vega needs device=tv"),
+            (["--target", f"platform=vega,device=phone,build={VPKG}"], "needs device=tv"),
+            (
+                ["--target", "platform=ios,device=tv,backend=physical"],
+                "Apple TV runs on simulators only for now: drop backend=physical",
+            ),
+            (
+                ["--target", f"platform=vega,device=tv,backend=physical,build={VPKG}"],
+                "Fire TV (Vega) runs on simulators only for now",
+            ),
+            (
+                ["--target", "platform=vega,device=tv"],
+                "needs a build: add build=<id> to the target",
+            ),
+            (["--target", "platform=vega,device=tv,os=2"], "os does not apply to device=tv"),
             (["--target", "platform=web,version=157"], "version needs browser="),
             (
                 ["--target", "platform=web,browser=chrome,version=157,viewport=mobile"],
@@ -176,6 +204,13 @@ class TestTargetsRefusedByTheServer:
                 "Several devices per platform are not enabled for this workspace.",
             ),
             (403, "Android TV testing is not enabled for this tenant", "Android TV is not enabled"),
+            (403, "Apple TV testing is not enabled for this tenant", "Apple TV is not enabled"),
+            (403, "Vega TV testing is not enabled for this tenant", "enable Fire TV (Vega)"),
+            (
+                422,
+                "A TV app runs only on TV targets: ios/physical/tv is not one",
+                "Apple TV and Vega run on simulators only",
+            ),
             (
                 422,
                 [{"loc": ["body", "targets", 0], "msg": "Value error, browser_version_requested is "
@@ -226,6 +261,29 @@ class TestCommitTargets:
                     {"platform": "android", "buildId": APK},
                 ],
             }
+        ]
+
+    def test_a_vega_target_needs_its_vpkg_on_a_commit_run(self, tmp_path):
+        result, backend = _run(
+            tmp_path, ["from-commit", SHA, "--no-watch", "--target", "platform=vega,device=tv"]
+        )
+
+        assert result.exit_code == 1
+        assert "does not build Vega apps from a commit" in " ".join(result.output.split())
+        assert backend.bodies == []
+
+    def test_a_pinned_vega_target_rides_along_a_commit_run(self, tmp_path):
+        result, backend = _run(
+            tmp_path,
+            ["from-commit", SHA, "--no-watch", "--target", "platform=ios,device=tv",
+             "--target", f"platform=vega,device=tv,build={VPKG}"],
+        )  # fmt: skip
+
+        assert result.exit_code == 0, result.output
+        assert backend.bodies[0]["platforms"] == ["ios"]
+        assert backend.bodies[0]["targets"] == [
+            {"platform": "ios", "deviceType": "tv"},
+            {"platform": "vega", "buildId": VPKG, "deviceType": "tv"},
         ]
 
     def test_pinning_a_build_on_a_commit_built_platform_is_refused(self, tmp_path):

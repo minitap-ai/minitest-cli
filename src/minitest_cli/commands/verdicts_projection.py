@@ -17,7 +17,7 @@ from minitest_cli.models.story_run import (
 )
 
 SUCCESS_STATUS = "success"
-VALID_PLATFORMS = ("ios", "android", "web")
+VALID_PLATFORMS = ("ios", "android", "web", "vega")
 ACTIONABLE_STATUSES = ("failed", "unprocessable")
 ACTIONABLE_CRITICALITIES = ("critical", "warning")
 

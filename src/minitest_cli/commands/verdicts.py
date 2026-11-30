@@ -12,7 +12,7 @@ from minitest_cli.utils.output import print_error, print_json
 def verdicts(
     batch_id: Annotated[str, typer.Argument(help="Run (batch) ID to summarise verdicts for.")],
     platform: Annotated[
-        str | None, typer.Option(help="Filter to one platform (ios/android/web).")
+        str | None, typer.Option(help="Filter to one platform (ios/android/web/vega).")
     ] = None,
     only_failed: Annotated[
         bool, typer.Option("--only-failed", help="Drop fully-passing scenarios.")

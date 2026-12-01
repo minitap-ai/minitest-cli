@@ -12,7 +12,7 @@ from minitest_cli.commands.app_network_helpers import (
     resolve_target,
 )
 from minitest_cli.commands.private_network_helpers import (
-    CREATE_IN_WEBAPP_HINT,
+    CREATE_CONNECTOR_HINT,
     UNAVAILABLE_MESSAGE,
     render_config,
     render_connectors,
@@ -26,7 +26,7 @@ app = typer.Typer(
     help=(
         "Private network of the app (--app): devices reach internal domains through a "
         "connector running in your network. Changing it needs the OWNER or ADMIN role. "
-        f"{CREATE_IN_WEBAPP_HINT}"
+        f"{CREATE_CONNECTOR_HINT}"
     ),
     no_args_is_help=True,
 )
@@ -112,7 +112,7 @@ def set_config(
         if not body["connectorId"]:
             raise fail(
                 "Turning it on needs a connector: pass --connector <name-or-id> "
-                f"(see 'minitest apps private-network connectors'). {CREATE_IN_WEBAPP_HINT}"
+                f"(see 'minitest apps private-network connectors'). {CREATE_CONNECTOR_HINT}"
             )
         if not body["domains"]:
             raise fail("Turning it on needs at least one --domain.")

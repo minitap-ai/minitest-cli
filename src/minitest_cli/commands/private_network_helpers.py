@@ -6,8 +6,9 @@ from minitest_cli.commands.app_network_helpers import domain_list, fail, is_json
 from minitest_cli.utils.output import print_info, print_json, print_table, print_warning
 
 UNAVAILABLE_MESSAGE = "This workspace cannot use private network. Contact Minitap to enable it."
-CREATE_IN_WEBAPP_HINT = (
-    "Connectors can only be created by a workspace owner or admin in the webapp: "
+CREATE_CONNECTOR_HINT = (
+    "A workspace owner or admin creates connectors with "
+    "'minitest private-network connector create', or in the webapp: "
     "Workspace settings → Private network."
 )
 
@@ -15,7 +16,7 @@ CREATE_IN_WEBAPP_HINT = (
 def resolve_connector(connectors: list[dict[str, Any]], ref: str) -> dict[str, Any]:
     """Find a connector by id, or by name (case-insensitive)."""
     if not connectors:
-        raise fail(f"This workspace has no connector. {CREATE_IN_WEBAPP_HINT}")
+        raise fail(f"This workspace has no connector. {CREATE_CONNECTOR_HINT}")
     by_id = [c for c in connectors if c["id"] == ref]
     matches = by_id or [c for c in connectors if c["name"].casefold() == ref.casefold()]
     if len(matches) == 1:
@@ -24,7 +25,7 @@ def resolve_connector(connectors: list[dict[str, Any]], ref: str) -> dict[str, A
         ids = ", ".join(c["id"] for c in matches)
         raise fail(f"Several connectors are named '{ref}': pass one of these ids instead: {ids}.")
     names = ", ".join(f"{c['name']} ({c['status']})" for c in connectors)
-    raise fail(f"No connector named '{ref}'. Available: {names}. {CREATE_IN_WEBAPP_HINT}")
+    raise fail(f"No connector named '{ref}'. Available: {names}. {CREATE_CONNECTOR_HINT}")
 
 
 def without_token_prefix(config: dict[str, Any]) -> dict[str, Any]:
@@ -73,7 +74,7 @@ def render_connectors(listing: dict[str, Any]) -> None:
         print_warning(UNAVAILABLE_MESSAGE)
     connectors = listing["connectors"]
     if not connectors:
-        print_info(f"No connector yet. {CREATE_IN_WEBAPP_HINT}")
+        print_info(f"No connector yet. {CREATE_CONNECTOR_HINT}")
     if is_json_mode():
         print_json(listing)
         return

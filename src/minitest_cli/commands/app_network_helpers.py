@@ -60,11 +60,17 @@ def call_api(
     body: dict[str, Any] | None = None,
     *,
     forbidden: str = ADMIN_ONLY_MESSAGE,
-) -> dict[str, Any]:
-    async def _run() -> dict[str, Any]:
-        async with ApiClient(settings) as client:
-            resp = await client.request(method, path, json=body)
+    params: dict[str, Any] | None = None,
+    timeout: float | None = None,
+    token: str | None = None,
+) -> Any:
+    async def _run() -> Any:
+        extra: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
+        async with ApiClient(settings, token_override=token) as client:
+            resp = await client.request(method, path, json=body, params=params, **extra)
         _raise_for_status(resp, forbidden)
+        if resp.status_code == 204:
+            return {}
         try:
             return resp.json()
         except ValueError as exc:

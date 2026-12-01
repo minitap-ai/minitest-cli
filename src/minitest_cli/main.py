@@ -38,6 +38,7 @@ from minitest_cli.commands import (
     upgrade,
     user_story,
     user_story_bindings,
+    workspace_private_network,
 )
 from minitest_cli.core.config import get_settings
 from minitest_cli.utils.update_check import check_for_updates
@@ -75,6 +76,7 @@ app.add_typer(secret.app)
 app.add_typer(screens.app)
 app.add_typer(build.app)
 app.add_typer(env.app)
+app.add_typer(workspace_private_network.app)
 app.add_typer(run.app)
 app.add_typer(schedules.app)
 app.add_typer(targets_catalog.app)

@@ -260,6 +260,7 @@ tenant API key (`MINITEST_API_KEY`).
 | ---------------- | ------------------------- |
 | `minitest auth`  | Authentication management |
 | `minitest apps`  | List, inspect, and create apps; residential proxy and private network settings |
+| `minitest private-network` | Workspace private-network connectors: agent or VPN credentials |
 | `minitest scenario` | Create, update, list and delete scenarios |
 | `minitest scenario-binding` | Bind personas, test files or app skills to scenarios |
 | `minitest draft` | Ask Mini for a suite change, follow it, check and merge it (drafts in the webapp) |
@@ -419,9 +420,35 @@ minitest --app <app-id> apps private-network set [--enable|--disable] [--connect
 
 `--clear-domains --domain a --domain b` replaces the list; `--port` replaces the
 ports (default 443). Turning the private network on needs a connector and at
-least one domain. Connectors cannot be created from the CLI: a workspace owner
-or admin creates them in the webapp, under **Workspace settings → Private
-network**.
+least one domain.
+
+### Private-network connectors (workspace, owner/admin)
+
+These commands need `minitest auth login` as a workspace owner or admin: API keys
+(`mtk_…`) cannot manage connectors.
+
+```bash
+minitest private-network connector list [--tenant <id>]
+minitest private-network connector get <name-or-id>
+# Agent connector: prints its token once and the command to install it in your network
+minitest private-network connector create --name "Office Mac" [--domain '*.corp.internal' ...]
+# VPN connector run by Minitap: tests the connection first, saves only on success
+MINITEST_VPN_PASSWORD=... minitest private-network connector create --name "Staging VPN" \
+  --kind vpn --protocol openvpn --profile staging.ovpn --username minitap \
+  --domain api.stg.corp.internal [--port 443 ...] [--probe-host <host>] [--totp]
+minitest private-network connector test --protocol wireguard --profile wg.conf --probe-host <host>
+minitest private-network connector replace-credentials <name-or-id> --protocol ... --profile ...
+minitest private-network connector set-domains <name-or-id> [--domain d ...] [--remove-domain d] [--port p ...]
+minitest private-network connector rename <name-or-id> --name <new>
+minitest private-network connector rotate-token <name-or-id> --yes   # agent connectors
+minitest private-network connector revoke <name-or-id> --yes
+minitest private-network connector activity [<name-or-id>]
+```
+
+Secrets never go on the command line: the OpenVPN password comes from
+`$MINITEST_VPN_PASSWORD`, `--password-stdin` or a hidden prompt; the TOTP seed
+from `$MINITEST_VPN_TOTP_SEED` or a hidden prompt (`--totp`); the profile from a
+file or stdin (`--profile -`).
 
 ## Backend API
 

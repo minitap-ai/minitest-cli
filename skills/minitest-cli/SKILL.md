@@ -350,10 +350,56 @@ minitest --json --app <app_id> apps private-network set --enable \
 `maxDomains`) — read it before `set`, which validates against them before
 writing. `--clear-domains --domain a --domain b` replaces the domain list;
 `--port` replaces the ports (default 443). Turning the private network on needs
-a connector and at least one domain. **Connectors cannot be created from the
-CLI:** if `connectors` lists none (or none online), ask a workspace owner or
-admin to create one in the web app under **Workspace settings → Private
-network** and start it inside their network.
+a connector and at least one domain. If `connectors` lists none (or none
+online), create one (owner/admin) with the workspace commands below.
+
+#### Private-network connectors (workspace, owner/admin)
+
+**Needs a user login, not an API key.** These commands only work after
+`minitest auth login` as a workspace OWNER or ADMIN: the server refuses API keys
+(`mtk_…`, `MINITEST_API_KEY`) on them (exit 2, "run 'minitest auth login'"). When
+both are configured, the CLI uses the login session for these commands. In CI or
+an agent with only an API key, ask a human owner/admin to run them.
+
+A connector is how devices reach the internal domains. Two kinds:
+
+- **agent** — a small program the customer installs on a Mac or Linux machine in
+  their network. `create` prints its token **once** plus the install command;
+  the token cannot be read again (`rotate-token` issues a new one).
+- **vpn** — Minitap runs the connector from VPN credentials (WireGuard `.conf`,
+  or OpenVPN `.ovpn` + username + password, optional TOTP seed). `create` runs a
+  connection test first (about a minute) and saves **only on success**; there is
+  no way to skip it. VPN connectors may be off for a workspace: exit 2 with "not
+  available on this workspace yet" — tell the user, do not retry.
+
+```bash
+P="minitest --json private-network connector"   # --tenant <id> when you have several workspaces
+$P list                                          # kind, status (vpn: connecting/connected/error)
+$P get "<name-or-id>"                            # vpn in error: errorMessage says why
+$P create --name "Office Mac" [--domain '*.corp.internal' ...]          # agent: token + install command
+MINITEST_VPN_PASSWORD=… $P create --name "Staging VPN" --kind vpn --protocol openvpn \
+  --profile staging.ovpn --username minitap --domain api.stg.corp.internal [--port 443 ...] \
+  [--probe-host api.stg.corp.internal --probe-port 443] [--totp]       # tests, then saves
+$P create --name "WG" --kind vpn --protocol wireguard --profile - --domain api.corp.internal < wg.conf
+$P test --protocol wireguard --profile wg.conf --probe-host api.corp.internal   # nothing saved
+$P replace-credentials "<name-or-id>" --protocol openvpn --profile new.ovpn --username minitap --password-stdin < pw.txt
+$P set-domains "<name-or-id>" --domain db.corp.internal [--remove-domain d] [--clear-domains] [--port 5432]  # vpn only
+$P rename "<name-or-id>" --name "New name"
+$P rotate-token "<name-or-id>" --yes          # agent only
+$P revoke "<name-or-id>" --yes                # for good; apps routed through it are switched off
+$P activity ["<name-or-id>"] [--limit 30]     # audit trail
+```
+
+**Never put a password or TOTP seed on the command line.** The password comes
+from `$MINITEST_VPN_PASSWORD`, `--password-stdin`, or a hidden prompt in a
+terminal; the TOTP seed (the secret behind the QR code, not a 6-digit code) from
+`$MINITEST_VPN_TOTP_SEED` or a hidden prompt with `--totp`. The profile is a
+file path or `-` for stdin (only one of profile/password can use stdin).
+Credentials are write-only: no command ever prints them. A failed test exits 1
+with the reason in plain English (wrong credentials, server unreachable, one-time
+code required, DNS failed, host unreachable, relay blocked by a full-tunnel
+profile, invalid profile, address range conflict); `--json` prints
+`{"test": {"ok": false, "reason": …, "text": …}, "saved": false}`.
 
 **A place per criterion, during the run.** When what you test depends on where
 the network is (a GDPR consent banner, a US state's "Do Not Sell or Share"
@@ -1669,6 +1715,7 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Create web app      | `minitest --json apps create --name "My Web App" --platform web --web-url https://example.com [--tenant ID]` |
 | Residential proxy (owner/admin to change) | `minitest --json --app ID apps residential-proxy show` / `set [--enable\|--disable] [--country tr] [--domain D ...]` |
 | Private network (owner/admin to change) | `minitest --json --app ID apps private-network show` / `connectors` / `set [--enable\|--disable] [--connector NAME] [--domain D ...] [--port 443 ...]` |
+| Private-network connectors (owner/admin, `auth login` not an API key) | `minitest --json private-network connector list` / `get` / `create [--kind agent\|vpn]` / `test` / `replace-credentials` / `set-domains` / `rename` / `rotate-token` / `revoke` / `activity` |
 | Backend API (OpenAPI) | `minitest --json --app ID apps backend-api show` / `set [--enable\|--disable] [--base-url U] [--openapi-url U] [--secret NAME ...] [--remove-secret NAME] [--clear-secrets] [--skill NAME\|--clear-skill] [--openapi-auth TYPE --openapi-auth-secret NAME [--openapi-auth-header H\|--openapi-auth-username U\|--openapi-auth-param P]]` |
 | Point one run at another backend | `run start\|all\|from-commit ... --backend-base-url U --backend-openapi-url U` |
 | List run targets (devices, OS, browsers) | `minitest --json --app ID targets catalog [--tenant ID]` |

@@ -1782,7 +1782,7 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Ask a human for a secret | `minitest --json --app ID secret create <NAME> --kind K --empty --reason "..." [--scenario ID]` |
 | Link a secret to a test account | `minitest --json --app ID test-account update <id> --password-secret <NAME> \| --otp-secret <NAME> \| --card-secret <NAME>` |
 | Lint secret references | `minitest --app ID secret lint --scenario ID \| --file PATH \| --text "..."` (exit 1 on leak or missing) |
-| Set / remove / rename a secret (humans only) | `secret set <NAME> --kind K` (stdin), `secret unset <NAME>`, `secret rename <OLD> <NEW>`, `secret extract <scenario_id> --as <NAME> --kind K` |
+| Set / remove / rename a secret (humans only; see [Secrets](#secrets-minitest-secret) for the one agent exception) | `secret set <NAME> --kind K` (stdin), `secret unset <NAME>`, `secret rename <OLD> <NEW>`, `secret extract <scenario_id> --as <NAME> --kind K` |
 | List env vars       | `minitest --json --app ID env list` (values masked; `--show` reveals)                    |
 | Reveal one env var  | `minitest --app ID env get <KEY>` (prints the value verbatim to stdout)           |
 | Set an env var      | `minitest --json --app ID env set <KEY> <VALUE> --yes [--dry-run]`                       |
@@ -1902,7 +1902,8 @@ A secret is an app-scoped **name** (`UPPER_SNAKE`) and a **kind** (`password`,
 `totp` OTP seed, `card`, `token` API token, `text`). Its value is either
 **present** (typed by a human, or generated) or **missing** (waiting for a
 human, with a reason). Values are write-only: the CLI never prints one, and
-Mini and agents never see one; they handle names and references only.
+Mini and agents never read one; they handle names and references only (the one
+write an agent may make is below, under *Humans only*).
 
 **Always `secret list` first** and reuse an existing secret before creating one:
 
@@ -1969,6 +1970,13 @@ stdin only), `secret unset NAME` (refused, exit 6, while still referenced),
 `secret rename OLD NEW` (rewrites every reference), and
 `secret extract <scenario_id> --as NAME --kind K` (turns a leaked literal into a
 secret). `set` and `extract` refuse to run inside a test run.
+
+One exception, only where your host's tool offers it (Mini in a test editor a
+person has open): when the user typed a secret's value in the conversation and
+asks you to store it, run `secret set NAME --kind password|totp|token|text`
+with that value on stdin. Never a card, never a value the user did not type,
+and never ask for one. Afterwards refer to it by name only: never repeat, read
+or reveal the value.
 
 Never put a value in a command argument, a scenario, a criterion, a skill, a
 note or a reason: arguments land in shell history and logs.

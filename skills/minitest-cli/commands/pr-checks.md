@@ -44,7 +44,7 @@ minitest-cli --app "$APP" pr check \
   [--web-url https://preview.example.com/pr-1482 [--web-browser chrome|firefox|edge]] \
   [--commits-file commits.txt] [--sha "$SHA"] [--ticket TIM-123] [--pr-url URL] \
   [--attach 'design/*.png' --attach spec.pdf] \
-  [--full] [--report-file pr-check.md] [--fail-on warning] \
+  [--full] [--report-file pr-check.md] [--comment-file comment.md] [--fail-on warning] \
   [--no-wait] [--timeout 1800]
 ```
 
@@ -66,6 +66,11 @@ minitest-cli --app "$APP" pr check \
   so CI needs no extra flag. Elsewhere pass it, or the report shows the number only.
 - `--attach` (repeatable glob): png, jpg, gif, webp or pdf of at most 10 MB.
   Other files are skipped with a warning; the check goes on.
+- `--comment-file`: the short PR comment (verdict, counts, one row per critical
+  or warning with what Mini saw, a still of the device and a link to that moment).
+  Its first line is `<!-- minitest-pr-check -->`, so a CI step can update one
+  comment per PR instead of adding one per push. Written after the verdict, or
+  when `--timeout` stops the wait (it then says Mini is still checking).
 - `--no-wait`: start, print the check id and report link, exit 0. Follow it
   later with `pr wait`.
 
@@ -95,7 +100,7 @@ last `pr_check.result` with `verdict`, `exitCode`, `reportUrl` and the full
 ## Follow up
 
 ```bash
-minitest-cli --app "$APP" pr wait 1482 [--report-file pr-check.md] [--fail-on warning] [--timeout N]
+minitest-cli --app "$APP" pr wait 1482 [--report-file pr-check.md] [--comment-file comment.md] [--fail-on warning] [--timeout N]
 minitest-cli --app "$APP" pr report 1482 [--push 1]   # Markdown; --json for the report object
 minitest-cli --app "$APP" pr merged 1482   # apply Mini's suite edits and new scenarios
 minitest-cli --app "$APP" pr closed 1482   # discard them; the suite is unchanged
@@ -110,6 +115,9 @@ proposed deletions wait for a person to approve them in the webapp. Both answer
 
 ```yaml
 on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
 jobs:
   pr-check:
     runs-on: ubuntu-latest
@@ -121,17 +129,31 @@ jobs:
         with: { fetch-depth: 0 }
       - run: uv tool install minitest-cli
       # … build App.ipa and app.aab …
-      - run: |
+      - id: check
+        continue-on-error: true
+        run: |
           printf '# %s\n\n%s\n' "$TITLE" "$BODY" > pr.md
           git log --format=%s origin/${{ github.base_ref }}..HEAD > commits.txt
           minitest-cli pr check --pr ${{ github.event.number }} --title "$TITLE" \
             --context-file pr.md --commits-file commits.txt \
             --sha ${{ github.event.pull_request.head.sha }} \
-            --ios-build App.ipa --android-build app.aab
+            --ios-build App.ipa --android-build app.aab --comment-file comment.md
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
+      - if: always() && hashFiles('comment.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: minitest
+          path: comment.md
+      - if: steps.check.outcome == 'failure'
+        run: exit 1
 ```
+
+The comment is updated in place on every push. Without the action:
+`gh pr comment ${{ github.event.number }} --body-file comment.md --edit-last --create-if-none`
+(`GH_TOKEN: ${{ github.token }}`). On GitLab:
+`glab mr note $CI_MERGE_REQUEST_IID --message "$(cat comment.md)"`.
 
 On `pull_request: closed`, run `minitest-cli pr merged <n>` when
 `github.event.pull_request.merged` is true, else `minitest-cli pr closed <n>`.

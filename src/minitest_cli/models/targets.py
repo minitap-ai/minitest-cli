@@ -28,6 +28,10 @@ TARGET_DEVICES = ("phone", "tablet", "tv")
 # A TV per platform: Android TV (emulator pod, or a farm Fire OS stick), the Apple TV
 # simulator and the Vega Virtual Device. Apple TV and Vega have no physical lane yet.
 TV_PLATFORMS: tuple[str, ...] = ("android", "ios", "vega")
+# The TV families a TV app's android lane runs on (apps-manager ``androidTvFamilies``):
+# the Android TV emulator pod, and the farm's Fire OS sticks (``backend=physical``).
+ANDROID_TV = "android_tv"
+FIRE_OS = "fire_os"
 CLOUD_ONLY_TVS: dict[str, str] = {"ios": "Apple TV", "vega": "Fire TV (Vega)"}
 TV_LABELS: dict[str, str] = {
     "android": "Android TV",
@@ -37,6 +41,19 @@ TV_LABELS: dict[str, str] = {
 _NATIVE_LABELS: dict[str, str] = {"ios": "iOS", "android": "Android", "vega": "Vega"}
 
 Backend = Literal["cloud", "physical"]
+
+
+def effective_tv_families(
+    form_factor: str | None, platforms: list[str] | None, families: list[str] | None
+) -> list[str]:
+    """The families a TV app's android lane runs on: no record means Android TV alone.
+
+    A phone app, or a TV app without an android lane, has none. An app record with no
+    platforms is an older Android TV app.
+    """
+    if form_factor != "tv" or "android" not in (platforms or ["android"]):
+        return []
+    return list(families) if families else [ANDROID_TV]
 
 
 def tv_label(platform: str, backend: str | None = None) -> str:

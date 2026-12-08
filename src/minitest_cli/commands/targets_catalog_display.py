@@ -6,7 +6,13 @@ from minitest_cli.commands.target_rules import BROWSERS
 from rich.console import Console
 from rich.table import Table
 
-from minitest_cli.models.targets import TV_PLATFORMS, tv_label
+from minitest_cli.models.targets import (
+    ANDROID_TV,
+    FIRE_OS,
+    TV_PLATFORMS,
+    effective_tv_families,
+    tv_label,
+)
 from minitest_cli.utils.output import err_console, print_info
 
 _SCREENS = {"pc": "desktop", "tablet": "tablet", "mobile": "mobile"}
@@ -24,12 +30,22 @@ def _tv_app(app: dict[str, Any] | None) -> bool:
     return bool(app and app.get("formFactor") == "tv")
 
 
+def _tv_families(app: dict[str, Any] | None) -> list[str]:
+    app = app or {}
+    families = app.get("androidTvFamilies")
+    return effective_tv_families(app.get("formFactor"), app.get("platforms"), families)
+
+
 def _tvs(app: dict[str, Any] | None) -> list[str]:
-    """The TV platforms of a TV app, in launcher order; Android alone for an older app record."""
+    """The cloud TVs of a TV app, in launcher order; Android alone for an older app record.
+
+    Its android lane has the Android TV emulator only when ``android_tv`` is one of its families.
+    """
     if not _tv_app(app):
         return []
     platforms = (app or {}).get("platforms") or ["android"]
-    return [p for p in TV_PLATFORMS if p in platforms]
+    android_tv = ANDROID_TV in _tv_families(app)
+    return [p for p in TV_PLATFORMS if p in platforms and (p != "android" or android_tv)]
 
 
 def _cloud_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[list[str]]:
@@ -54,24 +70,42 @@ def _cloud_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[lis
     return rows
 
 
+def _model_row(label: str, platform: str, model: dict[str, Any]) -> list[str]:
+    name = model.get("model", "")
+    return [
+        label,
+        name,
+        ", ".join(model.get("osVersions", [])) or "-",
+        f"{model.get('availableNow', 0)} of {model.get('total', 0)}",
+        f'"platform={platform},backend=physical,model={name}"',
+    ]
+
+
+def _fire_tv_rows(catalog: dict[str, Any]) -> list[list[str]]:
+    """The farm's Fire OS sticks: the app-scoped farm view of a TV app lists its TVs.
+
+    With no model listed (none free, or the farm silent), any farm Fire TV still takes the run.
+    """
+    label = tv_label("android", "physical")
+    rows = [
+        _model_row(label, "android", model)
+        for entry in catalog.get("physical", [])
+        if entry.get("platform") == "android"
+        for model in entry.get("models", [])
+    ]
+    return rows or [[label, "any farm Fire TV", "-", "-", "platform=android,backend=physical"]]
+
+
 def _physical_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[list[str]]:
     tv_app = _tv_app(app)
+    if tv_app and FIRE_OS in _tv_families(app):
+        return _fire_tv_rows(catalog)
     rows = []
     for entry in catalog.get("physical", []):
         platform = entry.get("platform", "")
         if not _scoped(platform, app) or (tv_app and platform in TV_PLATFORMS):
             continue
-        for model in entry.get("models", []):
-            name = model.get("model", "")
-            rows.append(
-                [
-                    platform,
-                    name,
-                    ", ".join(model.get("osVersions", [])) or "-",
-                    f"{model.get('availableNow', 0)} of {model.get('total', 0)}",
-                    f'"platform={platform},backend=physical,model={name}"',
-                ]
-            )
+        rows += [_model_row(platform, platform, model) for model in entry.get("models", [])]
     return rows
 
 
@@ -115,7 +149,7 @@ def print_catalog(catalog: dict[str, Any]) -> None:
     if physical:
         headers = ["Platform", "Physical model", "OS versions", "Free now", "--target"]
         _print_table(headers, physical)
-    elif catalog.get("physicalUnavailable"):
+    if catalog.get("physicalUnavailable"):
         err_console.print(f"  Physical devices: {catalog['physicalUnavailable']}")
     web = _web_rows(catalog, app)
     if web:

@@ -35,12 +35,12 @@ async def _app_scope(settings: Settings) -> tuple[str, dict[str, Any]] | None:
         return None
     app_id, tenant_id = await resolve_app_and_tenant(settings, get_app_flag())
     detail = await get_app_request(settings, tenant_id=tenant_id, app_id=app_id)
-    extra = detail.model_extra or {}
     scope = {
         "id": detail.id,
         "name": detail.name,
         "platforms": detail.platforms,
-        "formFactor": extra.get("formFactor", extra.get("form_factor")),
+        "formFactor": detail.form_factor,
+        "androidTvFamilies": detail.tv_families(),
     }
     return tenant_id, scope
 
@@ -89,7 +89,7 @@ def catalog(tenant: TenantOpt = None) -> None:
     """List cloud devices with their OS versions, the farm's physical models, and browser versions.
 
     Pass --app to scope it to one app's platforms (a TV app runs on its TVs only: Android
-    TV, the Apple TV simulator, the Fire TV Vega simulator).
+    TV, the farm's Fire TV sticks, the Apple TV simulator, the Fire TV Vega simulator).
     """
     settings = get_settings()
     require_auth(settings)

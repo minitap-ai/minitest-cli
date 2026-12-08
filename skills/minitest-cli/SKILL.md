@@ -945,6 +945,9 @@ from the file extension: `.ipa` / `.app.zip` (iOS, Apple TV), `.apk` / `.apks` /
 > - **Apple TV (TV apps):** a zipped **tvOS Simulator** `.app` (Xcode's default
 >   "Sign to Run Locally"; an unsigned build breaks the keychain). A tvOS build
 >   on a phone app, or an iOS build on a TV app, is refused.
+> - **Fire TV · Fire OS (TV apps):** the app's Android build. The farm's Fire TV
+>   sticks are ARM: an `.apk` needs `armeabi-v7a` or `arm64-v8a` (or is
+>   universal); an `.aab` converts for them.
 > - **Fire TV Vega (TV apps):** the **`x86_64`** `.vpkg`
 >   (`build/x86_64-release/<app>_x86_64.vpkg`): the cloud Vega simulator is
 >   x86_64, so `build upload` refuses an `aarch64` / `armv7` `.vpkg` (exit 1) and
@@ -1091,7 +1094,7 @@ same spec is read by the minitest-trigger GitHub Action's `targets:` input.
 | Key | Values | Notes |
 | --- | --- | --- |
 | `platform` | `ios`, `android`, `vega`, `web` | required; `vega` needs `device=tv` |
-| `backend` | `cloud` (default), `physical` | `physical` is native only, not Apple TV / Vega |
+| `backend` | `cloud` (default), `physical` | `physical` is native only, not Apple TV / Vega; `platform=android,backend=physical` on a Fire OS TV app is a farm Fire TV |
 | `device` | `phone` (default), `tablet`, `tv` | cloud only; `tv` on a TV app, with `android`, `ios` or `vega` |
 | `model` | e.g. `iPhone 13` | needs `backend=physical`: one exact farm model |
 | `os` | e.g. `27` (`27.0` is read as `27`) | cloud: a major from the catalog; physical: needs `model` |
@@ -1127,6 +1130,10 @@ minitest --json --app <app_id> run all --ios-build <id> --targets-file targets.j
 # A TV app on Apple TV (tvOS Simulator build) and Fire TV Vega (x86_64 .vpkg)
 minitest --json --app <tv_app_id> run all --ios-build <tvos_sim_build_id> \
   --target platform=ios,device=tv --target platform=vega,device=tv,build=<vpkg_build_id>
+
+# A Fire OS TV app on the farm's Fire TV sticks: no model, the farm leases any stick
+minitest --json --app <tv_app_id> run all --android-build <apk_id> \
+  --target platform=android,backend=physical
 ```
 
 Rules (checked before anything is sent, then again by the server):
@@ -1144,16 +1151,23 @@ Rules (checked before anything is sent, then again by the server):
   `platform=android,device=tv` (Android TV emulator, `Android TV`),
   `platform=ios,device=tv` (Apple TV simulator, `Apple TV · Simulator`) and
   `platform=vega,device=tv` (Vega Virtual Device, `Fire TV · Vega · Simulator`).
-  `targets catalog --app` lists exactly those. Apple TV and Vega are cloud only
-  (`backend=physical` is refused); a Vega target has no `--vega-build` flag, so
-  give it `build=`. A farm Fire OS stick is labelled `Fire TV`.
+  Its android lane follows the app's `androidTvFamilies` (`null` reads as
+  `["android_tv"]`): `android_tv` is the Android TV emulator, `fire_os` the
+  farm's Fire TV sticks, `platform=android,backend=physical` (labelled
+  `Fire TV`; no `device=`, `model=` optional: without it the farm leases any
+  stick, and the run waits when none is free). Both families: both targets,
+  on the same android build. `targets catalog --app` lists exactly those, one
+  row per farm stick model (a single no-model row when the farm lists none),
+  and its `--json` `app.androidTvFamilies` gives the effective families. Apple
+  TV and Vega are cloud only (`backend=physical` is refused); a Vega target has
+  no `--vega-build` flag, so give it `build=`.
 - The same target listed twice is refused.
 
 The server refuses, and the CLI explains (exit 3, never a traceback):
 several devices on one platform, or several versions of one browser, when the
 workspace does not have it (`run-targets-multi-device`); a browser `version` when
-browser versions are off; Android TV, Apple TV, Fire TV Vega or tablets when they
-are off; an OS or a
+browser versions are off; Android TV, Fire TV, Apple TV, Fire TV Vega or tablets
+when they are off; an OS or a
 browser version the catalog does not offer. Pick values from `targets catalog`.
 
 Results are per target: `batch get`, `run from-commit` and the batch summary of
@@ -1797,6 +1811,7 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Upload device build (physical) | `minitest --json --app ID build upload ./app.ipa --physical`                  |
 | Upload a TV build   | `minitest --json --app ID build upload ./MyTVApp.app.zip` (Apple TV) / `./app_x86_64.vpkg` (Fire TV Vega) |
 | Run a TV app        | `minitest --json --app ID run all --ios-build X --target platform=ios,device=tv --target platform=vega,device=tv,build=Y` |
+| Run a Fire OS TV app on farm Fire TVs | `minitest --json --app ID run all --android-build X --target platform=android,backend=physical` |
 | Run on physical devices | `minitest --json --app ID run all --ios-build BID --ios-physical` / `--android-build BID --android-physical` |
 | List builds         | `minitest --json --app ID build list [--platform P] [--status S] [--kind K]`            |
 | Get one build       | `minitest --json --app ID build get <build_id>`                                          |

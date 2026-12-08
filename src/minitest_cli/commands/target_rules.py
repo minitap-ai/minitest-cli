@@ -60,9 +60,16 @@ def _cloud_os(os: str) -> str:
 def _check_tv(spec: TargetSpec) -> None:
     if spec.platform == "vega" and spec.device != "tv":
         raise TargetSpecError("platform=vega needs device=tv: Vega runs on Fire TV only")
+    if spec.device != "tv" or spec.backend != "physical":
+        return
     name = CLOUD_ONLY_TVS.get(spec.platform)
-    if spec.device == "tv" and name and spec.backend == "physical":
+    if name:
         raise TargetSpecError(f"{name} runs on simulators only for now: drop backend=physical")
+    # The server makes every target of a TV app a TV: a farm Fire TV is asked for without it.
+    raise TargetSpecError(
+        "device=tv is for cloud TVs: a TV app's farm Fire TV is"
+        " platform=android,backend=physical, without device= (add model= to pin one)"
+    )
 
 
 def _check_native(spec: TargetSpec) -> TargetSpec:

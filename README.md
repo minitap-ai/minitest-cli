@@ -153,13 +153,17 @@ minitest --app <app-id> run all --ios-build <device-build-id> --target "platform
 minitest --app <app-id> run all --target platform=web,browser=chrome,version=157,viewport=desktop
 minitest --app <tv-app-id> run all --ios-build <tvos-sim-build-id> --target platform=ios,device=tv
 minitest --app <tv-app-id> run all --target platform=vega,device=tv,build=<vpkg-build-id>
+minitest --app <tv-app-id> run all --android-build <apk-build-id> --target platform=android,backend=physical
 ```
 
-A TV app (`formFactor: tv`) runs on TVs only, one per platform it targets:
+A TV app (`formFactor: tv`) runs on TVs only, one per platform it targets. Its
+android lane follows the app's `androidTvFamilies` (`null` reads as Android TV),
+so it has two TVs when the app ticks both Android TV and Fire TV · Fire OS:
 
 | `--target` | Runs on | Label |
 | --- | --- | --- |
-| `platform=android,device=tv` | Android TV emulator | `Android TV` |
+| `platform=android,device=tv` | Android TV emulator (`android_tv` family) | `Android TV` |
+| `platform=android,backend=physical` | a farm Fire TV stick (`fire_os` family; `model=` optional) | `Fire TV` |
 | `platform=ios,device=tv` | Apple TV simulator (cloud only) | `Apple TV · Simulator` |
 | `platform=vega,device=tv` | Fire TV Vega Virtual Device (cloud only) | `Fire TV · Vega · Simulator` |
 

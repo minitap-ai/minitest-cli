@@ -19,6 +19,7 @@ DEVICE = "5c4ed000-0000-4000-8000-00000000b002"
 APK = "5c4ed000-0000-4000-8000-00000000b003"
 VPKG = "5c4ed000-0000-4000-8000-00000000b004"
 SHA = "a" * 40
+STORY = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 
 def _batch(targets: list[dict[str, Any]]) -> dict[str, Any]:
@@ -47,6 +48,15 @@ class FakeBatches:
         body = json.loads(request.content)
         self.bodies.append(body)
         return self.refusal or httpx.Response(201, json=_batch(body.get("targets", [])))
+
+
+class StoryBatches(FakeBatches):
+    """`run start` reads back the scenario run it asked for."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        batch = super().__call__(request).json()
+        run = {"id": "run-1", "userStoryId": STORY, "createdAt": batch["createdAt"]}
+        return httpx.Response(201, json={**batch, "storyRuns": [{**run, "platforms": []}]})
 
 
 def _run(tmp_path, args: list[str], backend: FakeBatches | None = None, json_mode=True):
@@ -132,6 +142,35 @@ class TestTargetsInTheBatchBody:
             {"platform": "vega", "buildId": VPKG, "deviceType": "tv"},
         ]
 
+    @pytest.mark.parametrize(
+        "args",
+        [["start", STORY, "--no-watch"], ["all"]],
+    )
+    def test_a_farm_fire_tv_needs_no_model(self, tmp_path, args):
+        result, backend = _run(
+            tmp_path,
+            [*args, "--android-build", APK, "--target", "platform=android,backend=physical"],
+            StoryBatches(),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert backend.bodies[0]["targets"] == [
+            {"platform": "android", "buildId": APK, "backend": "physical"},
+        ]
+
+    def test_a_fire_tv_and_the_android_tv_emulator_share_the_android_build(self, tmp_path):
+        result, backend = _run(
+            tmp_path,
+            ["all", "--android-build", APK, "--target", "platform=android,device=tv",
+             "--target", "platform=android,backend=physical"],
+        )  # fmt: skip
+
+        assert result.exit_code == 0, result.output
+        assert backend.bodies[0]["targets"] == [
+            {"platform": "android", "buildId": APK, "deviceType": "tv"},
+            {"platform": "android", "buildId": APK, "backend": "physical"},
+        ]
+
     def test_legacy_flags_send_what_they_always_sent(self, tmp_path):
         result, backend = _run(tmp_path, ["all", "--ios-build", SIM, "--android-build", APK])
 
@@ -162,6 +201,10 @@ class TestTargetsRefusedLocally:
                 "needs a build: add build=<id> to the target",
             ),
             (["--target", "platform=vega,device=tv,os=2"], "os does not apply to device=tv"),
+            (
+                ["--target", f"platform=android,device=tv,backend=physical,build={APK}"],
+                "farm Fire TV is platform=android,backend=physical, without device=",
+            ),
             (["--target", "platform=web,version=157"], "version needs browser="),
             (
                 ["--target", "platform=web,browser=chrome,version=157,viewport=mobile"],
@@ -206,6 +249,7 @@ class TestTargetsRefusedByTheServer:
             (403, "Android TV testing is not enabled for this tenant", "Android TV is not enabled"),
             (403, "Apple TV testing is not enabled for this tenant", "Apple TV is not enabled"),
             (403, "Vega TV testing is not enabled for this tenant", "enable Fire TV (Vega)"),
+            (403, "Fire TV testing is not enabled for this tenant", "Fire TV (Fire OS) is not"),
             (
                 422,
                 "A TV app runs only on TV targets: ios/physical/tv is not one",

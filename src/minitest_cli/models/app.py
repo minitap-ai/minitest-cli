@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import ConfigDict
 
 from minitest_cli.models.base import CamelModel
+from minitest_cli.models.targets import effective_tv_families
 
 
 class AppPlatform(StrEnum):
@@ -78,5 +79,11 @@ class AppDetailResponse(CamelModel):
     source_default_branch: str | None = None
     source_folder: str | None = None
     repositories: list[Any] = []
+    form_factor: str | None = None
+    android_tv_families: list[str] | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+    def tv_families(self) -> list[str]:
+        """The TV families the android lane runs on (``android_tv``, ``fire_os``)."""
+        return effective_tv_families(self.form_factor, self.platforms, self.android_tv_families)

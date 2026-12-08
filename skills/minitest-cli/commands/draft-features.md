@@ -63,6 +63,11 @@ The eight operations are `story.create` / `story.edit` / `story.delete`,
 - **Retries are free.** Reusing an `idempotencyKey` returns the first response
   rather than applying twice.
 
+A design criterion (the screen compared with a Figma frame or an uploaded
+design) is a `criterion.create` or `criterion.edit` carrying `design` instead of
+`content`, or a `story.create` criterion `{"design": {...}}`; `df design` writes
+one from a Figma link or an image (see [`design-criteria.md`](design-criteria.md)).
+
 Semantics worth stating: `story.edit` fields you omit are left alone, whereas an
 explicit `null` clears them. A batch is all-or-nothing, and a batch whose
 dependency edges would close a cycle is rejected whole.

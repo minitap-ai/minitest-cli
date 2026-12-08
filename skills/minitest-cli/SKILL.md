@@ -1749,6 +1749,10 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Revert criterion to a version | `minitest --json --app ID scenario update <id> --revert-criterion <crit_id>=<version_id>` |
 | Set story dependencies | `minitest --json --app ID scenario update <id> --depends-on <parent_id> [--depends-on <parent_id2>]` |
 | Remove a dependency | `minitest --json --app ID scenario update <id> --remove-dependency <parent_id>`        |
+| Add a design criterion (Figma frame or screenshot) | `minitest --json --app ID df design <draft> --scenario <id> --design <figma link\|image.png> [--match layout\|layout_copy\|layout_copy_style] [--pin]` — see [`commands/design-criteria.md`](commands/design-criteria.md) |
+| Replace a design criterion's design | `minitest --json --app ID df design <draft> --criterion <id> --design <figma link\|image.png> [--match ...] [--pin]` |
+| List a Figma file's frames | `minitest --json --app ID design frames <figma link\|file key>` |
+| Read a run's design comparisons | `minitest --json --app ID run design <run_id> [--platform ios]` |
 | Mark criteria needing network control | `minitest --json --app ID scenario network-control <id> <index-or-crit_id>...` |
 | Allow a setup commit | `minitest --json --app ID scenario allow-setup-commit <id> --customer-quote "..."` |
 | Revoke a setup commit | `minitest --json --app ID scenario revoke-setup-commit <id>`                        |
@@ -2023,6 +2027,19 @@ rather than the branch, the concurrency tokens are optional (so omitting them is
 writing blind), and a rebase conflict has its own resolution recipe. Read
 [`commands/draft-features.md`](commands/draft-features.md) before your first
 `df apply`.
+
+## Design criteria (`minitest df design`)
+
+A **design criterion** checks that a screen looks like its design — a Figma
+frame or an uploaded screenshot — instead of a sentence about it: the tester
+captures the screen where the scenario reaches it, and the capture is compared
+with the design when the run ends. Whenever the user gives a Figma link or a
+design image for a screen, write a design criterion with `df design`, never a
+text criterion like "the screen matches the Figma" (the tester never sees the
+design). `design frames <link>` lists a file's frames, `run design <run id>`
+reads each design verdict and its differences. When Figma refuses, the command
+prints the cause and a `Fix:` line; relay both. Strictness, pinning, platform
+designs and the refusals: [`commands/design-criteria.md`](commands/design-criteria.md).
 
 ## Environment variables
 

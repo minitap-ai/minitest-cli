@@ -26,6 +26,7 @@ from minitest_cli.commands.run_asks import app as ask_app
 from minitest_cli.commands.run_asks_helpers import show_run
 from minitest_cli.commands.run_cancel import cancel
 from minitest_cli.commands.run_commit import from_commit
+from minitest_cli.commands.run_design import run_design
 from minitest_cli.commands.run_targets import (
     AndroidBuildOpt,
     AndroidDeviceTypeOpt,
@@ -173,6 +174,7 @@ app.command(name="cancel")(cancel)
 app.command(name="from-commit")(from_commit)
 app.command(name="verdicts")(verdicts)
 app.command(name="feedback")(feedback)
+app.command(name="design")(run_design)
 app.add_typer(ask_app)
 register_recording_commands(app)
 register_logs_command(app)

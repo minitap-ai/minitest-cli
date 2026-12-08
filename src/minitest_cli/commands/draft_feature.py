@@ -11,7 +11,7 @@ from typing import Annotated
 import typer
 
 from minitest_cli.api.client import ApiClient
-from minitest_cli.commands import draft_feature_apply, draft_feature_show
+from minitest_cli.commands import draft_feature_apply, draft_feature_design, draft_feature_show
 from minitest_cli.commands.draft_feature_helpers import (
     DRAFT_FEATURE_TABLE_HEADERS,
     base_path,
@@ -31,6 +31,7 @@ app = typer.Typer(
 )
 draft_feature_show.register(app)
 draft_feature_apply.register(app)
+draft_feature_design.register(app)
 
 
 @app.command(name="list")

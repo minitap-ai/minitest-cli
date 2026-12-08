@@ -6,6 +6,8 @@ from typing import Annotated
 import typer
 
 from minitest_cli.api.client import ApiClient
+from minitest_cli.commands.design_errors import design_problem
+from minitest_cli.commands.design_sources import explain
 from minitest_cli.commands.draft_feature_helpers import (
     CREATED_STORY_HEADERS,
     base_path,
@@ -40,6 +42,9 @@ def register(app: typer.Typer) -> None:
                     f"{base_path(app_id)}/{draft_feature_id}/apply",
                     json=body,
                 )
+                problem = design_problem(resp)
+                if problem is not None:
+                    raise await explain(problem, client, settings, app_id)
                 handle_response_error(resp)
                 return ApplyChangesetResponse.model_validate(resp.json())
 

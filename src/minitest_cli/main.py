@@ -13,6 +13,7 @@ from minitest_cli.commands import (
     batch,
     build,
     capabilities,
+    design,
     draft,
     draft_feature,
     env,
@@ -60,6 +61,7 @@ app.add_typer(user_story.legacy_app)
 app.add_typer(user_story_bindings.legacy_app)
 app.add_typer(draft.app)
 app.add_typer(draft_feature.app)
+app.add_typer(design.app)
 app.add_typer(pr.app)
 app.add_typer(persona.app)
 app.add_typer(test_account.app)

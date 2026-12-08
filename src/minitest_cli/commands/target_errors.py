@@ -8,6 +8,10 @@ from minitest_cli.utils.output import err_console, print_error
 
 CATALOG_HINT = "list what the workspace can ask for with `minitest targets catalog`."
 _VEGA_FIX = "ask Minitap to enable Fire TV (Vega) testing for this workspace."
+_FIRE_TV_OFF = "Fire TV (Fire OS) is not enabled for this workspace."
+_FIRE_TV_FIX = (
+    "ask Minitap to enable Fire TV testing, or drop the platform=android,backend=physical target."
+)
 
 # (marker in the server detail, what to tell the user, how to fix it)
 _REFUSALS: tuple[tuple[str, str, str], ...] = (
@@ -38,6 +42,8 @@ _REFUSALS: tuple[tuple[str, str, str], ...] = (
         "Apple TV is not enabled for this workspace.",
         "ask Minitap to enable Apple TV testing.",
     ),
+    ("Fire TV testing is not enabled", _FIRE_TV_OFF, _FIRE_TV_FIX),
+    ("Fire OS testing is not enabled", _FIRE_TV_OFF, _FIRE_TV_FIX),
     ("Vega testing is not enabled", "", _VEGA_FIX),
     ("TV testing is not enabled", "", _VEGA_FIX),
     (
@@ -60,7 +66,8 @@ _REFUSALS: tuple[tuple[str, str, str], ...] = (
         "A TV app runs only on",
         "",
         "target the app's TVs (`minitest targets catalog --app <app>`); Apple TV and Vega"
-        " run on simulators only, so drop backend=physical there.",
+        " run on simulators only, so drop backend=physical there (a farm Fire TV is"
+        " platform=android,backend=physical).",
     ),
 )
 

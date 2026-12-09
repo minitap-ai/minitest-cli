@@ -50,7 +50,7 @@ def _handler(request: httpx.Request) -> httpx.Response:
 def _invoke(tmp_path, *, json_mode: bool):
     settings = make_settings(tmp_path, app_id=None)
     with cli_context(settings, json_mode=json_mode), routed(_handler):
-        return runner.invoke(targets_catalog.app, [], env={"COLUMNS": "200"})
+        return runner.invoke(targets_catalog.app, ["catalog"], env={"COLUMNS": "200"})
 
 
 class TestCatalog:
@@ -109,7 +109,7 @@ def _app_handler(
 class TestAppCatalog:
     def test_a_tv_app_runs_on_android_tv_and_reads_the_app_farm_view(self, tmp_path):
         with cli_context(make_settings(tmp_path), json_mode=False), routed(_app_handler):
-            result = runner.invoke(targets_catalog.app, [], env={"COLUMNS": "200"})
+            result = runner.invoke(targets_catalog.app, ["catalog"], env={"COLUMNS": "200"})
 
         assert result.exit_code == 0, result.output
         out = " ".join(result.output.split())
@@ -122,7 +122,7 @@ class TestAppCatalog:
             return _app_handler(request, platforms=("android", "ios", "vega"))
 
         with cli_context(make_settings(tmp_path), json_mode=False), routed(handler):
-            result = runner.invoke(targets_catalog.app, [], env={"COLUMNS": "200"})
+            result = runner.invoke(targets_catalog.app, ["catalog"], env={"COLUMNS": "200"})
 
         assert result.exit_code == 0, result.output
         out = " ".join(result.output.split())

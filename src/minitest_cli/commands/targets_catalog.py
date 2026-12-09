@@ -11,6 +11,7 @@ from minitest_cli.commands.apps_helpers import get_app_request
 from minitest_cli.commands.env_helpers import resolve_app_and_tenant
 from minitest_cli.commands.run_helpers import handle_response_error, run_api_call
 from minitest_cli.commands.targets_catalog_display import print_catalog
+from minitest_cli.commands.targets_models import list_models
 from minitest_cli.commands.user_story_helpers import get_app_flag, get_settings, is_json_mode
 from minitest_cli.core.auth import require_auth
 from minitest_cli.core.config import Settings
@@ -18,6 +19,7 @@ from minitest_cli.core.tenants import fetch_user_tenants, resolve_tenant_id
 from minitest_cli.utils.output import output
 
 app = typer.Typer(name="targets", help="What a run can target: devices, OS versions, browsers.")
+app.command(name="models")(list_models)
 
 CATALOG_PATH = "/api/v1/targets/catalog"
 FARM_INVENTORY_PATH = "/api/v1/farm/inventory"

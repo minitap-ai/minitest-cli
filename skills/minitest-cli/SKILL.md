@@ -766,6 +766,25 @@ iPhone runs use a device signed in to a Sandbox Apple Account;
 `--no-in-app-purchases` turns it off. It is ignored (the CLI warns) when the
 workspace does not have in-app purchases enabled.
 
+#### Physical phones only, or given phone models
+
+`--physical-only` keeps a scenario off cloud simulators and emulators: on any other
+target of a run it is skipped (and its dependents with it). `--model <name>`
+(repeatable, implies physical) narrows it to phones of those models, named exactly
+as `minitest --json targets models` lists them (e.g. `iPhone 13`). On `update`,
+`--any-device` lifts physical-only and `--clear-models` allows every model;
+omitting them leaves the setting as is. The same flags on `tags create` / `update`
+apply to every scenario carrying the tag. `scenario get` shows where the scenario
+may run, which setting (its own or a tag's) limits it, and why no target can run
+it when that is the case (`effectiveExecutionConstraints` in JSON); the strictest
+setting wins.
+
+```bash
+minitest --json --app <app_id> targets models
+minitest --json --app <app_id> scenario update <id> --model "iPhone 13"
+minitest --json --app <app_id> tags update "nightly-device" --physical-only
+```
+
 ### 3. Tags, and app knowledge
 
 > Needs a minitest-cli release with `minitest tags`. Check with `minitest --version`
@@ -1779,6 +1798,8 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Set story camera media | `minitest --json --app ID scenario update <id> --camera-media <path-or-file-id>` (video ≤ 50 MB / image ≤ 25 MB) |
 | Clear story camera media | `minitest --json --app ID scenario update <id> --clear-camera-media` (back to default feed) |
 | Mark story as in-app purchase | `minitest --json --app ID scenario update <id> --in-app-purchases` (`--no-in-app-purchases` to clear) |
+| Run a story on physical phones only | `minitest --json --app ID scenario update <id> --physical-only [--model "iPhone 13"]` (`--any-device` / `--clear-models` to lift; same flags on `tags create/update`) |
+| List the workspace's phone models | `minitest --json [--app ID] targets models [--tenant ID]` |
 | List tags           | `minitest --json --app ID tags list`                                                     |
 | Create tag          | `minitest --json --app ID tags create --name "checkout" [--color amber] [--description "..."]` |
 | Rename tag          | `minitest --json --app ID tags update "checkout" --name "payments"`                      |

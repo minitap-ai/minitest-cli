@@ -148,6 +148,7 @@ objects with the same keys). Its value is comma-separated `key=value` pairs:
 
 ```bash
 minitest --app <app-id> targets catalog          # what the workspace can ask for
+minitest --app <app-id> targets models           # the workspace's phone models (for --model)
 minitest --app <app-id> run all --ios-build <id> --target platform=ios,os=26 --target platform=ios,os=27
 minitest --app <app-id> run all --ios-build <device-build-id> --target "platform=ios,backend=physical,model=iPhone 13"
 minitest --app <app-id> run all --target platform=web,browser=chrome,version=157,viewport=desktop

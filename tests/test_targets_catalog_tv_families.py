@@ -47,7 +47,7 @@ def _invoke(tmp_path, app: dict[str, Any], farm: dict[str, Any], *, json_mode: b
         return httpx.Response(200, json=farm)
 
     with cli_context(make_settings(tmp_path), json_mode=json_mode), routed(handler):
-        result = runner.invoke(targets_catalog.app, [], env={"COLUMNS": "200"})
+        result = runner.invoke(targets_catalog.app, ["catalog"], env={"COLUMNS": "200"})
     assert result.exit_code == 0, result.output
     return result
 

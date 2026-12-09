@@ -26,6 +26,8 @@ _FILE_LABELS = {
     "crash_report": "Crash report",
     "browser_console": "Browser console",
     "network_har": "Network (HAR)",
+    "audio_clip": "Phone audio (WAV)",
+    "audio_transcript": "Phone audio sounds + transcript",
 }
 
 
@@ -39,8 +41,9 @@ def logs(
 ) -> None:
     """Download a run's log files: device log, crash report, browser console, network (HAR).
 
-    Files are written decompressed. Crashes found in the device log are listed with
-    their time on the recording.
+    On a mobile target, also each `mobile audio record` clip Mini made: the WAV the phone
+    played and a JSON of the sounds and transcript heard in it. Files are written decompressed.
+    Crashes found in the device log are listed with their time on the recording.
     """
     settings, app_id, json_mode = resolve_app()
     ensure_uuid(run_id, kind="run id")

@@ -17,6 +17,8 @@ ANDROID_SRP = "aaaaaaaa-0000-0000-0000-000000000002"
 IOS_SRP = "aaaaaaaa-0000-0000-0000-000000000001"
 LOGCAT = "10-20 16:00:03.000  4242  4242 E AndroidRuntime: FATAL EXCEPTION: main\n"
 REPORT = "10-20 16:00:03.000  4242  4242 E AndroidRuntime: at Pay.run(Pay.kt:118)\n"
+WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
+CLIP_INFO = json.dumps({"source": "media", "silent": False, "transcript": "salut"})
 
 runner = CliRunner()
 
@@ -36,7 +38,12 @@ class FakeServices:
                 return httpx.Response(404, json={"detail": "Story run not found"})
             return httpx.Response(200, json=self.lane_logs)
         if request.url.host == "storage.test":
-            body = {"/device.log.gz": gzip.compress(LOGCAT.encode()), "/crash.txt": REPORT}
+            body = {
+                "/device.log.gz": gzip.compress(LOGCAT.encode()),
+                "/crash.txt": REPORT,
+                "/audio_media_1.wav": WAV,
+                "/audio_media_1.json": CLIP_INFO,
+            }
             return httpx.Response(200, content=body[path])
         return httpx.Response(404)
 
@@ -83,6 +90,26 @@ CRASHED = {
 }
 
 
+AUDIO_ONLY = {
+    "status": "ready",
+    "files": [
+        {
+            "kind": "audio_clip",
+            "fileName": "audio_media_1.wav",
+            "compressed": False,
+            "url": "https://storage.test/audio_media_1.wav",
+        },
+        {
+            "kind": "audio_transcript",
+            "fileName": "audio_media_1.json",
+            "compressed": False,
+            "url": "https://storage.test/audio_media_1.json",
+        },
+    ],
+    "crashes": [],
+}
+
+
 @pytest.fixture
 def invoke(tmp_path):
     def _invoke(server: Callable[[httpx.Request], httpx.Response], *args: str, json_mode=False):
@@ -123,6 +150,16 @@ class TestRunLogs:
             ("crash_report", len(REPORT)),
         ]
         assert payload["crashes"][0]["offsetMs"] == 52300
+
+    def test_logs_downloads_the_phone_audio_clips(self, invoke, tmp_path) -> None:
+        result = invoke(FakeServices(AUDIO_ONLY), "--platform", "ios", "--out", str(tmp_path / "o"))
+
+        assert result.exit_code == 0, result.output
+        assert (tmp_path / "o" / "audio_media_1.wav").read_bytes() == WAV
+        assert (
+            json.loads((tmp_path / "o" / "audio_media_1.json").read_text())["transcript"] == "salut"
+        )
+        assert "Phone audio (WAV)" in result.output
 
     @pytest.mark.parametrize(
         ("lane_logs", "exit_code", "message"),

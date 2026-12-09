@@ -13,7 +13,7 @@ from minitest_cli.commands.user_story_device_count import (
     DeviceCountUpdateOption,
     parse_device_count,
 )
-from minitest_cli.commands import tags_helpers
+from minitest_cli.commands import execution_constraints, tags_helpers
 from minitest_cli.commands.user_story_iap import InAppPurchasesOption
 from minitest_cli.commands.user_story_helpers import (
     get_app_flag,
@@ -26,6 +26,7 @@ from minitest_cli.commands.user_story_criterion_edits import (
     SetCriterionOption,
     parse_criterion_edit_flags,
 )
+from minitest_cli.commands.user_story_personas import ClearPersonasOption, PersonaUpdateOption
 from minitest_cli.commands.user_story_overrides import (
     guard_conflicting_flags,
     parse_clear_override,
@@ -94,25 +95,15 @@ def update_user_story(
             ),
         ),
     ] = None,
-    persona: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--persona",
-            help="Replace the personas Mini plays with these IDs or names (repeatable). "
-            "Omit to leave as-is.",
-        ),
-    ] = None,
-    clear_personas: Annotated[
-        bool,
-        typer.Option(
-            "--clear-personas",
-            help="Play no persona: the scenario runs as New user. Excludes --persona.",
-        ),
-    ] = False,
+    persona: PersonaUpdateOption = None,
+    clear_personas: ClearPersonasOption = False,
     device_count: DeviceCountUpdateOption = None,
     camera_media: CameraMediaOption = None,
     clear_camera_media: ClearCameraMediaOption = False,
     in_app_purchases: InAppPurchasesOption = None,
+    physical_only: execution_constraints.PhysicalOnlyOption = None,
+    models: execution_constraints.ModelOption = None,
+    clear_models: execution_constraints.ClearModelsOption = False,
 ) -> None:
     """Update an existing scenario (partial update)."""
     settings = get_settings()
@@ -136,6 +127,9 @@ def update_user_story(
     )
 
     camera_source = resolve_camera_source(camera_media)
+    constraints = execution_constraints.constraint_fields(
+        physical_only, models, clear_models=clear_models
+    )
 
     tags = tags_helpers.update_tag_names(tag, user_story_type, clear_tags=clear_tags)
 
@@ -164,6 +158,7 @@ def update_user_story(
         camera_source=camera_source,
         clear_camera_media=clear_camera_media,
         in_app_purchases=in_app_purchases,
+        execution_constraints=constraints,
         needs_current_story=needs_current_story,
     )
 
@@ -195,5 +190,6 @@ def update_user_story(
             device_count_value=device_count_value,
             clear_camera_media=clear_camera_media,
             in_app_purchases=in_app_purchases,
+            constraints_changed=bool(constraints),
         )
     output(data, json_mode=json_mode)

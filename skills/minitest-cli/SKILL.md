@@ -1456,6 +1456,11 @@ It writes to `--out` (default `./minitest-logs/<run_id>-<platform>/`):
   lines before it.
 - Web targets: `browser-console.log` and `network.har` (no bodies; opens in
   Chrome DevTools) once web capture is enabled for the workspace.
+- Mobile targets where Mini ran `mobile audio record`: each clip the phone
+  played, `audio_<media|notifications>_<ms>.wav`, and the `.json` beside it
+  (`source`, `offset_ms`/`end_offset_ms` on the recording, `silent`,
+  `peak_dbfs`, `sounds[]` with start, length, peak and pitch, `transcript` when
+  it was transcribed). Listen to the WAV to check what the app said or played.
 
 `crashes[]` in the JSON gives each crash's `summary` (e.g.
 `NullPointerException in PaymentSheetViewModel.kt:118`) and `offsetMs` from the

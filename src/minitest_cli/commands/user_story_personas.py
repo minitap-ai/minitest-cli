@@ -1,4 +1,22 @@
-from typing import Any
+from typing import Annotated, Any
+
+import typer
+
+PersonaUpdateOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--persona",
+        help="Replace the personas Mini plays with these IDs or names (repeatable). "
+        "Omit to leave as-is.",
+    ),
+]
+ClearPersonasOption = Annotated[
+    bool,
+    typer.Option(
+        "--clear-personas",
+        help="Play no persona: the scenario runs as New user. Excludes --persona.",
+    ),
+]
 
 
 def format_bound_personas(story_data: dict[str, Any]) -> str:

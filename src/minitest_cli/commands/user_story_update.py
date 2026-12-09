@@ -6,6 +6,7 @@ from typing import Any
 import typer
 
 from minitest_cli.api.client import ApiClient
+from minitest_cli.commands.execution_constraints import report_constraints
 from minitest_cli.commands.persona_helpers import resolve_persona_id
 from minitest_cli.commands.user_story_camera import resolve_camera_media_file_id
 from minitest_cli.commands.user_story_criteria import apply_current_story_fields
@@ -33,6 +34,7 @@ def build_update_payload(
     camera_source: Path | str | None,
     clear_camera_media: bool,
     in_app_purchases: bool | None,
+    execution_constraints: dict[str, Any],
     needs_current_story: bool,
 ) -> dict[str, Any]:
     """Assemble the PATCH body from scalar edits, erroring if nothing would change."""
@@ -53,6 +55,7 @@ def build_update_payload(
         or device_count_provided
         or has_camera_change
         or in_app_purchases is not None
+        or execution_constraints
     ):
         print_error("Provide at least one field to update.")
         raise typer.Exit(code=1)
@@ -67,6 +70,7 @@ def build_update_payload(
         payload["cameraMediaFileId"] = camera_source
     if in_app_purchases is not None:
         payload["requiresInAppPurchases"] = in_app_purchases
+    payload.update(execution_constraints)
     return payload
 
 
@@ -128,6 +132,7 @@ def print_update_summary(
     device_count_value: int | None,
     clear_camera_media: bool,
     in_app_purchases: bool | None,
+    constraints_changed: bool,
 ) -> None:
     print_success(f"Scenario updated: {user_story_id}")
     if clear_personas:
@@ -139,3 +144,5 @@ def print_update_summary(
     if clear_camera_media:
         print_info("Camera media reset to the built-in default feed.")
     report_in_app_purchases(data, in_app_purchases)
+    if constraints_changed:
+        report_constraints(data, always=True)

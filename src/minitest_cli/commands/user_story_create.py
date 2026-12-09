@@ -6,6 +6,12 @@ from typing import Annotated, Any
 import typer
 
 from minitest_cli.api.client import ApiClient
+from minitest_cli.commands.execution_constraints import (
+    PhysicalOnlyOption,
+    ModelOption,
+    constraint_fields,
+    report_constraints,
+)
 from minitest_cli.commands.persona_helpers import resolve_persona_id
 from minitest_cli.commands.user_story_camera import (
     CameraMediaOption,
@@ -61,6 +67,8 @@ def create_user_story(
     device_count: DeviceCountCreateOption = None,
     camera_media: CameraMediaOption = None,
     in_app_purchases: InAppPurchasesOption = None,
+    physical_only: PhysicalOnlyOption = None,
+    models: ModelOption = None,
     idempotency_key: Annotated[
         str | None,
         typer.Option(
@@ -80,7 +88,8 @@ def create_user_story(
     require_auth(settings)
     app_id = resolve_app_id(settings, get_app_flag())
     camera_source = resolve_camera_source(camera_media)
-    payload: dict[str, Any] = {"name": name}
+    constraints = constraint_fields(physical_only, models)
+    payload: dict[str, Any] = {"name": name, **constraints}
     tags = collect_tag_names(tag, user_story_type)
     if tags:
         payload["tags"] = tags
@@ -131,4 +140,6 @@ def create_user_story(
         if bound:
             print_info(f"Personas: {bound}")
         report_in_app_purchases(data, in_app_purchases)
+        if constraints:
+            report_constraints(data, always=True)
     output(data, json_mode=json_mode)

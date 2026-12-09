@@ -18,6 +18,7 @@ from minitest_cli.commands.tags_helpers import (
     collect_tag_names,
     resolve_tag_ids,
 )
+from minitest_cli.commands.execution_constraints import constraints_cell, report_constraints
 from minitest_cli.commands.user_story_device_count import effective_device_count
 from minitest_cli.commands.user_story_iap import requires_in_app_purchases
 from minitest_cli.commands.user_story_helpers import (
@@ -102,12 +103,19 @@ def list_user_stories(
         title, tip = "Scenarios", None
     show_devices = any(effective_device_count(s) > 1 for s in items)
     show_iap = any(requires_in_app_purchases(s) for s in items)
+    show_constraints = any(constraints_cell(s) for s in items)
     headers = [
         *USER_STORY_TABLE_HEADERS,
         *(["Devices"] if show_devices else []),
         *(["IAP"] if show_iap else []),
+        *(["Runs on"] if show_constraints else []),
     ]
-    rows = [format_user_story_row(s, show_devices=show_devices, show_iap=show_iap) for s in items]
+    rows = [
+        format_user_story_row(
+            s, show_devices=show_devices, show_iap=show_iap, show_constraints=show_constraints
+        )
+        for s in items
+    ]
     print_table(headers, rows, title=title)
     if tip:
         print_info(tip)
@@ -137,6 +145,7 @@ def get_user_story(
             print_info(f"Devices per run: {effective}")
         if requires_in_app_purchases(data):
             print_info("In-app purchases: on")
+        report_constraints(data, always=False)
         permission = data.get("setupCommitPermission")
         if isinstance(permission, dict):
             print_info(f"Setup commit allowed: {permission.get('customerQuote')}")

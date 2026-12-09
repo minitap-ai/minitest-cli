@@ -6,6 +6,14 @@ from typing import Annotated, Any
 import typer
 
 from minitest_cli.api.client import ApiClient
+from minitest_cli.commands.execution_constraints import (
+    ClearModelsOption,
+    PhysicalOnlyOption,
+    ModelOption,
+    constraint_fields,
+    constraints_cell,
+    report_constraints,
+)
 from minitest_cli.commands.tags_helpers import fetch_tags, find_tag, tags_path
 from minitest_cli.commands.user_story_helpers import (
     get_app_flag,
@@ -57,11 +65,19 @@ def list_tags() -> None:
     if not tags:
         print_info("No tags yet. Create one with `minitest tags create --name <name>`.")
         return
+    show_constraints = any(constraints_cell(t) for t in tags)
     rows = [
-        [t["name"], t.get("color", ""), str(t.get("scenarioCount", 0)), t.get("description") or ""]
+        [
+            t["name"],
+            t.get("color", ""),
+            str(t.get("scenarioCount", 0)),
+            t.get("description") or "",
+            *([constraints_cell(t)] if show_constraints else []),
+        ]
         for t in tags
     ]
-    print_table(["Name", "Color", "Scenarios", "Description"], rows, title="Tags")
+    headers = ["Name", "Color", "Scenarios", "Description"]
+    print_table([*headers, *(["Runs on"] if show_constraints else [])], rows, title="Tags")
 
 
 @app.command(name="create")
@@ -69,11 +85,15 @@ def create_tag(
     name: Annotated[str, typer.Option("--name", help="Tag name (1-40 chars, no comma).")],
     color: ColorOption = None,
     description: DescriptionOption = None,
+    physical_only: PhysicalOnlyOption = None,
+    models: ModelOption = None,
 ) -> None:
     """Create a tag, or return the existing one with the same name (case-insensitive)."""
+    constraints = constraint_fields(physical_only, models)
+    payload = {**_tag_fields(name, color, description), **constraints}
 
     async def _create(client: ApiClient, app_id: str) -> tuple[bool, dict[str, Any]]:
-        resp = await client.post(tags_path(app_id), json=_tag_fields(name, color, description))
+        resp = await client.post(tags_path(app_id), json=payload)
         handle_response_error(resp, resource="Tag")
         return resp.status_code == 201, resp.json()
 
@@ -81,6 +101,8 @@ def create_tag(
     if not is_json_mode():
         verb = "created" if created else "already exists"
         print_success(f"Tag {verb}: {tag.get('name')} ({tag.get('id')})")
+        if constraints:
+            report_constraints(tag, always=True)
     output(tag, json_mode=is_json_mode())
 
 
@@ -90,11 +112,15 @@ def update_tag(
     name: Annotated[str | None, typer.Option("--name", help="New tag name.")] = None,
     color: ColorOption = None,
     description: DescriptionOption = None,
+    physical_only: PhysicalOnlyOption = None,
+    models: ModelOption = None,
+    clear_models: ClearModelsOption = False,
 ) -> None:
-    """Rename a tag or change its colour or description."""
-    payload = _tag_fields(name, color, description)
+    """Rename a tag, change its colour or description, or where its scenarios may run."""
+    constraints = constraint_fields(physical_only, models, clear_models=clear_models)
+    payload = {**_tag_fields(name, color, description), **constraints}
     if not payload:
-        print_error("Provide at least one of --name, --color or --description.")
+        print_error("Provide at least one field to update.")
         raise typer.Exit(code=1)
 
     async def _update(client: ApiClient, app_id: str) -> dict[str, Any]:
@@ -106,6 +132,8 @@ def update_tag(
     tag = _call(_update)
     if not is_json_mode():
         print_success(f"Tag updated: {tag.get('name')}")
+        if constraints:
+            report_constraints(tag, always=True)
     output(tag, json_mode=is_json_mode())
 
 

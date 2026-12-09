@@ -7,7 +7,7 @@ import httpx
 from click import unstyle
 from typer.testing import CliRunner
 
-from minitest_cli.commands import user_story
+from minitest_cli.commands import tags, user_story
 from tests._commit_transport import cli_context, make_settings, routed
 
 runner = CliRunner()
@@ -164,3 +164,27 @@ class TestScenarioConstraints:
         assert result.exit_code != 0
         assert "No phone of this model in your workspace: iPhone 99" in out
         assert api.stories == {}
+
+
+class TestTagConstraints:
+    def test_update_tag_to_physical_only_shows_in_list(self, tmp_path):
+        api = FakeApi()
+
+        result, out = _invoke(tmp_path, api, tags.app, ["update", "News", "--physical-only"])
+
+        assert result.exit_code == 0, out
+        assert api.bodies == [{"allowedBackends": ["physical"]}]
+        assert "Runs on: physical only" in out
+        _, listed = _invoke(tmp_path, api, tags.app, ["list"])
+        assert "Runs on" in listed
+        assert "physical" in next(line for line in listed.splitlines() if "News" in line)
+
+    def test_update_tag_sets_then_clears_models(self, tmp_path):
+        api = FakeApi()
+
+        _invoke(tmp_path, api, tags.app, ["update", "News", "--model", "iPhone 15"])
+        result, out = _invoke(tmp_path, api, tags.app, ["update", "News", "--clear-models"])
+
+        assert result.exit_code == 0, out
+        assert api.bodies == [{"allowedModels": ["iPhone 15"]}, {"allowedModels": None}]
+        assert "Runs on: any device" in out

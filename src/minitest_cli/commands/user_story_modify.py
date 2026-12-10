@@ -13,7 +13,7 @@ from minitest_cli.commands.user_story_device_count import (
     DeviceCountUpdateOption,
     parse_device_count,
 )
-from minitest_cli.commands import execution_constraints, tags_helpers
+from minitest_cli.commands import execution_constraints, tags_helpers, user_story_capabilities
 from minitest_cli.commands.user_story_iap import InAppPurchasesOption
 from minitest_cli.commands.user_story_helpers import (
     get_app_flag,
@@ -61,6 +61,7 @@ def update_user_story(
     ] = None,
     set_criterion: SetCriterionOption = None,
     revert_criterion: RevertCriterionOption = None,
+    capability: user_story_capabilities.CapabilityOption = None,
     override: Annotated[
         list[str] | None,
         typer.Option(
@@ -111,6 +112,7 @@ def update_user_story(
     require_auth(settings)
     app_id = resolve_app_id(settings, get_app_flag())
 
+    capabilities = user_story_capabilities.parse_capability_flags(capability)
     set_overrides = [parse_set_override(v) for v in (override or [])]
     clear_overrides = [parse_clear_override(v) for v in (clear_override or [])]
     set_criteria, revert_criteria = parse_criterion_edit_flags(
@@ -180,6 +182,7 @@ def update_user_story(
             revert_criteria=revert_criteria,
         )
     )
+    data = user_story_capabilities.set_story_capabilities(settings, app_id, data, capabilities)
     if not json_mode:
         print_update_summary(
             data,

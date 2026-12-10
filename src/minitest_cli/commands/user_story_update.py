@@ -36,6 +36,7 @@ def build_update_payload(
     in_app_purchases: bool | None,
     execution_constraints: dict[str, Any],
     needs_current_story: bool,
+    has_capability_edits: bool = False,
 ) -> dict[str, Any]:
     """Assemble the PATCH body from scalar edits, erroring if nothing would change."""
     persona_refs = [] if clear_personas else list(persona) if persona else None
@@ -56,6 +57,7 @@ def build_update_payload(
         or has_camera_change
         or in_app_purchases is not None
         or execution_constraints
+        or has_capability_edits
     ):
         print_error("Provide at least one field to update.")
         raise typer.Exit(code=1)
@@ -117,7 +119,11 @@ async def patch_user_story(
                 revert_criteria=revert_criteria,
                 app_id=app_id,
             )
-        resp = await client.patch(path, json=payload)
+        # Only --capability: nothing to PATCH, the capabilities are PUT on the scenario read here.
+        if payload or needs_current_story:
+            resp = await client.patch(path, json=payload)
+        else:
+            resp = await client.get(path)
         handle_response_error(resp)
         return resp.json()
 

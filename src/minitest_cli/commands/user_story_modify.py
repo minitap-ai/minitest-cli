@@ -162,6 +162,7 @@ def update_user_story(
         in_app_purchases=in_app_purchases,
         execution_constraints=constraints,
         needs_current_story=needs_current_story,
+        has_capability_edits=bool(capabilities),
     )
 
     data = run_api_call(

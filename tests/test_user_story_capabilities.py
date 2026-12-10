@@ -25,6 +25,19 @@ def _settings(tmp_path) -> Settings:
     )
 
 
+_UNKNOWN_CAPABILITY = {
+    "error": "validation_error",
+    "message": "Request validation failed",
+    "detail": [
+        {
+            "type": "value_error",
+            "loc": ["body", "capabilities"],
+            "msg": "Value error, Unknown capabilities: telepathy",
+        }
+    ],
+}
+
+
 class _Server:
     """A scenario whose criteria keep the capabilities PUT on them."""
 
@@ -41,6 +54,9 @@ class _Server:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if request.method == "PUT":
+            capabilities = json.loads(request.content)["capabilities"]
+            if "telepathy" in capabilities:
+                return httpx.Response(422, json=_UNKNOWN_CAPABILITY)
             criterion_id = request.url.path.split("/")[-2]
             for criterion in self.story["acceptanceCriteria"]:
                 if criterion["criterionId"] == criterion_id:
@@ -162,3 +178,26 @@ class TestCapabilityFlag:
 
         assert result.exit_code == 1
         assert server.requests == []
+
+
+class TestCapabilityFixes:
+    def test_an_unknown_capability_is_named(self, tmp_path) -> None:
+        with _server():
+            result = _invoke(
+                ["capabilities", "story-1", "crit-1", "telepathy"], _settings(tmp_path)
+            )
+
+        assert result.exit_code != 0
+        assert "capabilities: Unknown capabilities: telepathy" in result.output
+
+    def test_update_with_only_capability_sets_them_without_patching(self, tmp_path) -> None:
+        with _server() as server:
+            result = _invoke(
+                ["update", "story-1", "--capability", "2:media-audio"], _settings(tmp_path)
+            )
+
+        assert result.exit_code == 0, result.output
+        assert "PATCH" not in [r.method for r in server.requests]
+        assert server.puts() == [
+            ("/api/v1/apps/app-123/criteria/crit-2/capabilities", {"capabilities": ["media-audio"]})
+        ]

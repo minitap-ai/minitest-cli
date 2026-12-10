@@ -48,10 +48,9 @@ def set_network_control(
         bool, typer.Option("--off", help="Clear the mark instead of setting it.")
     ] = False,
 ) -> None:
-    """Mark criteria that toggle or slow the network (Wi-Fi off, airplane mode, slow network).
+    """Deprecated: use `scenario capabilities <scenario> <criterion> connectivity`.
 
-    On a device without network control (cloud iOS simulators) a marked criterion is skipped
-    instead of judged; the scenario's other criteria still run.
+    Marking adds the connectivity capability; --off removes connectivity and network-speed.
     """
     settings = get_settings()
     json_mode = is_json_mode()

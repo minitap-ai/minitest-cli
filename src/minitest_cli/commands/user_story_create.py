@@ -13,6 +13,11 @@ from minitest_cli.commands.execution_constraints import (
     report_constraints,
 )
 from minitest_cli.commands.persona_helpers import resolve_persona_id
+from minitest_cli.commands.user_story_capabilities import (
+    CapabilityOption,
+    apply_capabilities,
+    parse_capability_flags,
+)
 from minitest_cli.commands.user_story_camera import (
     CameraMediaOption,
     resolve_camera_media_file_id,
@@ -45,6 +50,7 @@ def create_user_story(
     criteria: Annotated[
         list[str] | None, typer.Option("--criteria", help="Acceptance criteria (repeatable).")
     ] = None,
+    capability: CapabilityOption = None,
     depends_on: Annotated[
         list[str] | None,
         typer.Option(
@@ -88,6 +94,7 @@ def create_user_story(
     require_auth(settings)
     app_id = resolve_app_id(settings, get_app_flag())
     camera_source = resolve_camera_source(camera_media)
+    capabilities = parse_capability_flags(capability)
     constraints = constraint_fields(physical_only, models)
     payload: dict[str, Any] = {"name": name, **constraints}
     tags = collect_tag_names(tag, user_story_type)
@@ -130,8 +137,8 @@ def create_user_story(
                     json={"dependsOn": list(depends_on)},
                 )
                 handle_response_error(patch_resp)
-                return patch_resp.json()
-            return created
+                created = patch_resp.json()
+            return await apply_capabilities(client, app_id, created, capabilities)
 
     data = run_api_call(_run())
     if not json_mode:

@@ -7,6 +7,8 @@ from typing import Any
 import httpx
 import typer
 
+from minitest_cli.commands.validation_errors import validation_errors
+
 from minitest_cli.api.errors import format_network_error
 from minitest_cli.commands.user_story_device_count import effective_device_count
 from minitest_cli.commands.execution_constraints import constraints_cell
@@ -60,6 +62,8 @@ def extract_detail(resp: httpx.Response) -> str | None:
         return message or None
     if isinstance(detail, str):
         return detail
+    if isinstance(detail, list) and detail:
+        return validation_errors(detail)
     return body.get("message")
 
 

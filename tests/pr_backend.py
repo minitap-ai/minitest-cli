@@ -26,6 +26,7 @@ CREATE = "POST /api/v1/pr-checks"
 EVENTS = f"GET /api/v1/pr-checks/{CHECK_ID}/events"
 REPORT = f"GET /api/v1/pr-checks/{CHECK_ID}"
 MARKDOWN = f"GET /api/v1/pr-checks/{CHECK_ID}/report.md"
+COMMENT = f"GET /api/v1/pr-checks/{CHECK_ID}/comment.md"
 FILES = f"POST /api/v1/pr-checks/{CHECK_ID}/files"
 BY_PR = f"GET /api/v1/apps/{APP_ID}/pr-checks/1482"
 
@@ -150,6 +151,7 @@ def happy(verdict: str = "ready") -> Backend:
         .on(EVENTS, stream(story(verdict)))
         .on(REPORT, httpx.Response(200, json=report(verdict)))
         .on(MARKDOWN, httpx.Response(200, text=f"## Verdict: {verdict}\n\n{REPORT_URL}\n"))
+        .on(COMMENT, httpx.Response(200, text=f"<!-- minitest-pr-check -->\n## {verdict}\n"))
     )
 
 

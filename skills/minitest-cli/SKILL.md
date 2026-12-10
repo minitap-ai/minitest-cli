@@ -2062,7 +2062,8 @@ to pick the browser). The report links to the PR (`--pr-url`, derived automatica
 on GitHub Actions and GitLab CI). Mini plans `change` and `impact` checks, verifies them on
 the devices and gives a verdict: exit 0 ready (warnings too, unless `--fail-on
 warning`), 1 not ready, 2 needs an answer, 3 anything else. Progress streams live
-(report link first), `--report-file` writes the Markdown report, and on GitHub
+(report link first), `--report-file` writes the Markdown report, `--comment-file`
+a short PR comment with a still per problem, and on GitHub
 Actions it groups the log, annotates criticals and fills the step summary. Report
 the PR's fate with `pr merged` / `pr closed` so Mini's suite changes are applied
 or discarded. Read [`commands/pr-checks.md`](commands/pr-checks.md) before wiring

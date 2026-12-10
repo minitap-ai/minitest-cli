@@ -606,9 +606,9 @@ Bind every story that requires authentication to its personas at creation time w
 - Must be **specific** and **unambiguous**
 - One assertion per criterion
 - Order them chronologically as they appear in the journey
-- A criterion that turns Wi-Fi or airplane mode off, goes offline or slows the
-  network: mark it with `scenario network-control` right after creating it
-  (see [Criteria that need network control](#criteria-that-need-network-control))
+- A criterion that needs a particular ability of Mini (hearing the app's sound,
+  the camera, going offline, a slow network...): declare it with `--capability`
+  (see [Capabilities a criterion uses](#capabilities-a-criterion-uses))
 
 Other scenario commands:
 
@@ -640,22 +640,32 @@ minitest --json --app <app_id> scenario delete <user_story_id> --force
 > index; passing `id` fails with "No criterion matches id".
 > `--revert-criterion <criterionId>=<id-of-the-target-version>` takes one of each.
 
-#### Criteria that need network control
+#### Capabilities a criterion uses
 
-Mark every criterion that turns Wi-Fi or airplane mode off, or slows the network.
-Cloud iOS simulators cannot change the network: there a marked criterion is
-skipped instead of judged, and the scenario's other criteria still run (a
-scenario whose every criterion is marked is skipped on them). Android and
-physical iPhones check it as usual.
+Declare the capabilities a criterion cannot be checked without, as ids from
+`minitest capabilities` (kind `can`): `media-audio` to hear the app, `camera`,
+`microphone-input`, `connectivity` (offline, Wi-Fi off, airplane mode),
+`network-speed` (a slow network)... None for an ordinary screen check. A
+scenario uses the union of its criteria's. A device that cannot cover them is
+skipped with a reason instead of failing: a cloud device cannot hear sound, a
+farm phone model whose qualification found sound failing is not leased for it.
+Network capabilities on cloud iOS simulators only skip their own criteria; the
+rest of the scenario still runs.
 
 ```bash
-minitest --json --app <app_id> scenario network-control <story_id> 2 3
-minitest --json --app <app_id> scenario network-control <story_id> <criterionId> --off
+minitest --json --app <app_id> scenario create --name "Hear the word" \
+  --criteria "The word shows" --criteria "Tapping it plays the pronunciation" \
+  --capability 2:media-audio
+minitest --json --app <app_id> scenario update <story_id> --capability 3:connectivity,network-speed
+minitest --json --app <app_id> scenario capabilities <story_id> 2 media-audio camera
+minitest --json --app <app_id> scenario capabilities <story_id> <criterionId> --clear
 ```
 
-> Takes 1-based indexes on a live scenario, or `criterionId`s — use the
+> `--capability <id-or-index>:<ids>` replaces that criterion's list; an index is
+> 1-based in the scenario's criteria after the create or update. Use the
 > `criterionId` for a criterion created in a draft. `scenario get --json` shows
-> `needsNetworkControl` on each criterion.
+> `capabilities` on each criterion and on the scenario. `scenario network-control`
+> is deprecated: it sets `connectivity`.
 
 #### Story dependencies
 
@@ -1791,7 +1801,7 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Replace a design criterion's design | `minitest --json --app ID df design <draft> --criterion <id> --design <figma link\|image.png> [--match ...] [--pin]` |
 | List a Figma file's frames | `minitest --json --app ID design frames <figma link\|file key>` |
 | Read a run's design comparisons | `minitest --json --app ID run design <run_id> [--platform ios]` |
-| Mark criteria needing network control | `minitest --json --app ID scenario network-control <id> <index-or-crit_id>...` |
+| Set the capabilities a criterion uses | `minitest --json --app ID scenario capabilities <id> <index-or-crit_id> <capability>...` |
 | Allow a setup commit | `minitest --json --app ID scenario allow-setup-commit <id> --customer-quote "..."` |
 | Revoke a setup commit | `minitest --json --app ID scenario revoke-setup-commit <id>`                        |
 | Set story device count | `minitest --json --app ID scenario update <id> --device-count 2` (or `auto` to reset) |

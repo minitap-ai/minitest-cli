@@ -2,6 +2,7 @@
 
 import math
 
+from minitest_cli.commands.run_performance import perf_warning_count, performance_lines
 from minitest_cli.models.story_run import PlatformRun, StoryRunListResponse, StoryRunResponse
 from minitest_cli.models.targets import target_label
 from minitest_cli.utils.output import (
@@ -103,7 +104,9 @@ def display_run_result(
         "cancelled": "⊘",
         "escalated": "?",
     }.get(status, "?")
-    print_info(f"Run {run.id} — {status_icon} {status}")
+    warnings = perf_warning_count(run)
+    perf_note = f" · {warnings} performance warning{'s' * (warnings != 1)}" if warnings else ""
+    print_info(f"Run {run.id} — {status_icon} {status}{perf_note}")
 
     for p in run.platforms:
         line, recording = _platform_status_line(p, labels)
@@ -149,6 +152,9 @@ def display_run_result(
             print_error("Run failed.")
     elif status == "cancelled":
         print_info("Run cancelled.")
+
+    for line in performance_lines(run, lambda p: _platform_label(p, labels)):
+        err_console.print(line, markup=False, highlight=False, soft_wrap=True)
 
 
 def format_run_pagination_info(data: StoryRunListResponse) -> tuple[str, str]:

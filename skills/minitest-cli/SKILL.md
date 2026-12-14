@@ -1127,9 +1127,9 @@ same spec is read by the minitest-trigger GitHub Action's `targets:` input.
 | `device` | `phone` (default), `tablet`, `tv` | cloud only; `tv` on a TV app, with `android`, `ios` or `vega` |
 | `model` | e.g. `iPhone 13` | needs `backend=physical`: one exact farm model |
 | `os` | e.g. `27` (`27.0` is read as `27`) | cloud: a major from the catalog; physical: needs `model` |
-| `browser` | `chrome`, `edge`, `firefox` | web only |
-| `version` | browser major, e.g. `157` | web with `browser`, not on `viewport=mobile` |
-| `viewport` | `desktop`, `tablet`, `mobile` | web only |
+| `browser` | `chrome`, `edge`, `firefox`, `safari` | web only; `safari` is Safari on macOS, for workspaces with Safari enabled |
+| `version` | browser major, e.g. `157` | web with `browser`, not on `viewport=mobile`, not for `safari` (its version follows the macOS machine) |
+| `viewport` | `desktop`, `tablet`, `mobile` | web only; `safari` takes `desktop` or `tablet` (Safari on a phone is an iPhone, `platform=ios`) |
 | `build` | a build id | overrides the lane's build |
 
 ```bash
@@ -1148,6 +1148,10 @@ minitest --json --app <app_id> run start "User Login" --ios-build <device_build_
 minitest --json --app <app_id> run all \
   --target platform=web,browser=chrome,version=157,viewport=desktop \
   --target platform=web,browser=chrome,version=156,viewport=desktop
+
+# Safari on macOS, desktop screen (no version: it follows the macOS machine)
+minitest --json --app <app_id> run start "Checkout" \
+  --target platform=web,browser=safari,viewport=desktop
 
 # From a commit: unpinned targets are built from the commit
 minitest --json --app <app_id> run from-commit <full_sha> \
@@ -1195,7 +1199,7 @@ Rules (checked before anything is sent, then again by the server):
 The server refuses, and the CLI explains (exit 3, never a traceback):
 several devices on one platform, or several versions of one browser, when the
 workspace does not have it (`run-targets-multi-device`); a browser `version` when
-browser versions are off; Android TV, Fire TV, Apple TV, Fire TV Vega or tablets
+browser versions are off; desktop Safari when the workspace does not have it; Android TV, Fire TV, Apple TV, Fire TV Vega or tablets
 when they are off; an OS or a
 browser version the catalog does not offer. Pick values from `targets catalog`.
 

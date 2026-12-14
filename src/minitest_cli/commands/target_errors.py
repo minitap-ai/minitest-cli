@@ -33,6 +33,11 @@ _REFUSALS: tuple[tuple[str, str, str], ...] = (
         "drop version= from the web targets to run each browser's default version.",
     ),
     (
+        "Safari on a desktop or tablet screen is not enabled",
+        "Safari on macOS is not enabled for this workspace.",
+        "drop the browser=safari targets, or ask Minitap to enable Safari.",
+    ),
+    (
         "Android TV testing is not enabled",
         "Android TV is not enabled for this workspace.",
         "ask Minitap to enable Android TV testing.",

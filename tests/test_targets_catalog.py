@@ -68,6 +68,18 @@ class TestCatalog:
         assert "platform=web,browser=chrome,version=157" in out
         assert "safari" not in out
 
+    def test_desktop_safari_shows_without_its_iphone_screen(self, tmp_path, monkeypatch):
+        safari = {"browser": "safari", "screens": ["pc", "tablet", "mobile"], "versions": [],
+                  "defaultVersion": None}  # fmt: skip
+        monkeypatch.setitem(CATALOG, "web", [safari])
+
+        result = _invoke(tmp_path, json_mode=False)
+
+        assert result.exit_code == 0, result.output
+        out = " ".join(result.output.split())
+        assert "desktop, tablet " in out and "mobile" not in out
+        assert "platform=web,browser=safari,viewport=desktop" in out
+
     def test_json_carries_the_farm_models(self, tmp_path):
         result = _invoke(tmp_path, json_mode=True)
 

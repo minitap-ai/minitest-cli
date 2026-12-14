@@ -118,11 +118,18 @@ def _web_rows(catalog: dict[str, Any], app: dict[str, Any] | None) -> list[list[
         if name not in BROWSERS:
             continue
         screens = [_SCREENS.get(str(s), str(s)) for s in browser.get("screens", [])]
+        if name == "safari":
+            # The catalog's mobile Safari is an iPhone, not a web target.
+            screens = [s for s in screens if s != "mobile"]
+            if not screens:
+                continue
         versions = browser.get("versions", [])
         no_stealth = set(browser.get("noStealthVersions", []))
         shown = [f"{v} (no stealth)" if v in no_stealth else v for v in versions]
         spec = f"platform=web,browser={name}"
-        if versions:
+        if name == "safari":
+            spec += f",viewport={screens[0]}"
+        elif versions:
             spec += f",version={browser.get('defaultVersion') or versions[0]}"
         rows.append([name, ", ".join(screens), ", ".join(shown) or "default only", spec])
     return rows

@@ -1320,6 +1320,39 @@ A completed run includes per-target results: pass/fail for each acceptance
 criterion, fail reasons, recording URLs, and stable `resultId`, `criterionId`,
 and `criterionVersionId` identifiers for each criterion result.
 
+#### Performance warnings (CPU and memory)
+
+When the workspace has performance monitoring, each run platform carries the
+app's CPU and memory during the run, and **performance warnings**: CPU pinned
+above the limit (`cpu_pinned`, peak %), memory that kept growing over the
+run (`memory_growing`, growth in MB) and memory near a crash
+(`memory_before_crash`, peak MB). **A warning never changes a verdict**: a
+scenario can pass with warnings. Read them as a hint about the app, not as a
+test failure.
+
+```bash
+# Per platform: device kind, peak CPU / memory, one line per warning (stderr)
+minitest --app <app_id> run status <run_id>
+# Everything, samples included: platforms[i].performance
+minitest --json --app <app_id> run status <run_id>
+# Warning count per target (and per scenario run): perfWarningCount
+minitest --json --app <app_id> batch get <batch_id>
+```
+
+`platforms[i].performance` is `null` when the platform was not measured (feature
+off, or a run from before it). Otherwise it holds `deviceKind`
+(`physical|emulator|simulator|browser`), `metrics`, `limits` (`cpu` %), `samples`
+(`tVideoS`, `tRealS`, `cpuPct` in % of one core, above 100 on several cores, or
+`null`, `memMb`), `warnings` (`rule`, `metric`, `value` + `unit`, `fromRealS` /
+`toRealS` in real time, `fromVideoS` / `toVideoS` to seek the recording,
+`criterionId` = the criterion under way, `baselineValue` / `baselineBuild` = the
+same measure on the previous build), `baseline` (the previous build's samples),
+and `deletedAt` / `retentionDays` (samples and warnings are emptied by retention).
+Emulators measure memory only, as an estimate, and never raise warnings: only
+physical devices do. To investigate a warning, match its `criterionId` to
+`results[].criterionId`, and watch the recording between `fromVideoS` and
+`toVideoS` (8b).
+
 ### 6b. Answer Mini's questions on a run (`minitest run ask`)
 
 When Mini gets stuck on something only a person can settle (which account to use,
@@ -1365,6 +1398,10 @@ one entry per id; it exits non-zero if any id failed. A deleted run leaves the r
 history and health for everyone in the workspace, and its share links stop working. There is no
 undo from the CLI, so only delete a run the user asked you to delete. A run that has not finished
 is refused (409): cancel it or wait for it first. It needs an owner, admin or API key.
+
+When performance is monitored, `batch get` adds `perfWarningCount` to each target
+and to each `storyRuns[].platforms[]` entry (and a "Perf warnings" column without
+`--json`); the warnings themselves are on `run status` (see 6).
 
 **Batch statuses:** `pending` | `awaiting_build` | `running` | `completed` | `failed` | `cancelled`
 
@@ -1862,6 +1899,7 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Build and run commit | `minitest --json --app ID run from-commit SHA [--platform P] [--ios-device-type phone\|tablet] [--android-device-type phone\|tablet] [--scenario ID] [--no-watch] [--timeout N]` |
 | Cancel a run        | `minitest --json --app ID run cancel <run_id> [--platform P] [--srp ID]`                |
 | Check run           | `minitest --json --app ID run status <run_id>`                                           |
+| Perf warnings       | `minitest --json --app ID run status <run_id>` → `platforms[].performance.warnings`      |
 | List runs for story | `minitest --json --app ID run list "Story Name"`                                         |
 | List batches        | `minitest --json --app ID batch list`                                                    |
 | Get batch + runs    | `minitest --json --app ID batch get <batch_id>`                                          |

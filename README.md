@@ -141,9 +141,9 @@ objects with the same keys). Its value is comma-separated `key=value` pairs:
 | `device` | `phone` (default), `tablet`, `tv` (TV apps, see below) |
 | `model` | an exact farm model, e.g. `iPhone 13` (needs `backend=physical`) |
 | `os` | an OS version, e.g. `27` (`27.0` reads as `27`) |
-| `browser` | `chrome`, `edge`, `firefox` |
-| `version` | a browser major, e.g. `157` |
-| `viewport` | `desktop`, `tablet`, `mobile` |
+| `browser` | `chrome`, `edge`, `firefox`, `safari` (Safari on macOS) |
+| `version` | a browser major, e.g. `157` (not for `safari`) |
+| `viewport` | `desktop`, `tablet`, `mobile` (`safari`: `desktop` or `tablet`; Safari on a phone is `platform=ios`) |
 | `build` | a build id, overriding the lane's build (not on schedules) |
 
 ```bash
@@ -152,6 +152,7 @@ minitest --app <app-id> targets models           # the workspace's phone models 
 minitest --app <app-id> run all --ios-build <id> --target platform=ios,os=26 --target platform=ios,os=27
 minitest --app <app-id> run all --ios-build <device-build-id> --target "platform=ios,backend=physical,model=iPhone 13"
 minitest --app <app-id> run all --target platform=web,browser=chrome,version=157,viewport=desktop
+minitest --app <app-id> run all --target platform=web,browser=safari,viewport=desktop
 minitest --app <tv-app-id> run all --ios-build <tvos-sim-build-id> --target platform=ios,device=tv
 minitest --app <tv-app-id> run all --target platform=vega,device=tv,build=<vpkg-build-id>
 minitest --app <tv-app-id> run all --android-build <apk-build-id> --target platform=android,backend=physical
@@ -178,7 +179,7 @@ Builds still come from `--ios-build` / `--android-build` or the commit (a
 Vega target carries `build=`). A
 platform named by a `--target` gets exactly those targets (don't add its
 `--*-device-type` / `--*-physical`); the other platforms keep the legacy flags.
-Several devices on one platform, browser versions and TVs depend on
+Several devices on one platform, browser versions, desktop Safari and TVs depend on
 your workspace: when one is off, the run is refused with a message that says
 which. Results show one row per target (`iPhone 17 · iOS 27`,
 `Chrome 157 · Desktop`) and one line per platform

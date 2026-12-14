@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from minitest_cli.models.base import CamelModel
+from minitest_cli.models.performance import Performance
 from minitest_cli.models.recording import DeviceRecording, SegmentMap
 
 
@@ -73,6 +74,8 @@ class PlatformRun(CamelModel):
     current_attempt_started_at: datetime | None = None
     finished_at: datetime | None = None
     cancellation_requested_at: datetime | None = None
+    # Null when the lane was not measured; a performance warning never changes the verdict.
+    performance: Performance | None = None
 
 
 class StoryRunResponse(CamelModel):

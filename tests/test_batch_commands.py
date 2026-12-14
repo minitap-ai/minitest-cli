@@ -204,6 +204,17 @@ _BATCH_RESPONSE = {
 _CANCELLED_BATCH = {**_BATCH_RESPONSE, "status": "cancelled"}
 
 
+def _get_routes(batch: dict, snapshot: dict | None = None) -> AsyncMock:
+    """Serve the batch, and its snapshot when given (404 like a backend without one)."""
+
+    async def get(path: str, **_: object) -> MagicMock:
+        if path.endswith("/snapshot"):
+            return _mock_response(200, snapshot) if snapshot else _mock_response(404, {})
+        return _mock_response(200, batch)
+
+    return AsyncMock(side_effect=get)
+
+
 class TestListBatchesCommand:
     def test_list_returns_table(self, tmp_path) -> None:
         settings = _make_settings(tmp_path)
@@ -296,7 +307,7 @@ class TestGetBatchCommand:
     def test_get_renders_batch_and_runs(self, tmp_path) -> None:
         settings = _make_settings(tmp_path)
         client = _mock_client()
-        client.get = AsyncMock(return_value=_mock_response(200, _BATCH_RESPONSE))
+        client.get = _get_routes(_BATCH_RESPONSE)
 
         with patch("minitest_cli.commands.batch.ApiClient", return_value=client):
             result = _run_with_context(["get", _BATCH_UUID], settings)
@@ -307,7 +318,7 @@ class TestGetBatchCommand:
         # Per-target table renders both lanes' labels.
         assert "iOS" in result.output
         assert "Android" in result.output
-        assert client.get.call_args[0][0] == f"/api/v1/apps/app-123/batches/{_BATCH_UUID}"
+        assert client.get.call_args_list[0][0][0] == f"/api/v1/apps/app-123/batches/{_BATCH_UUID}"
 
     def test_get_renders_web_target_label(self, tmp_path) -> None:
         settings = _make_settings(tmp_path)
@@ -332,7 +343,7 @@ class TestGetBatchCommand:
         }
         batch = {**_BATCH_RESPONSE, "targets": [web_target]}
         client = _mock_client()
-        client.get = AsyncMock(return_value=_mock_response(200, batch))
+        client.get = _get_routes(batch)
 
         with patch("minitest_cli.commands.batch.ApiClient", return_value=client):
             result = _run_with_context(["get", _BATCH_UUID], settings)
@@ -343,7 +354,7 @@ class TestGetBatchCommand:
     def test_get_json_mode(self, tmp_path) -> None:
         settings = _make_settings(tmp_path)
         client = _mock_client()
-        client.get = AsyncMock(return_value=_mock_response(200, _BATCH_RESPONSE))
+        client.get = _get_routes(_BATCH_RESPONSE)
 
         with patch("minitest_cli.commands.batch.ApiClient", return_value=client):
             result = _run_with_context(["get", _BATCH_UUID], settings, json_mode=True)
@@ -502,3 +513,66 @@ class TestDeleteBatchCommand:
         result, _ = self._delete(tmp_path, [_mock_response(204)], [_BATCH_UUID, "--yes"])
 
         assert not any(word in result.output.lower() for word in ("undo", "restore"))
+
+
+_IOS_SRP = "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1"
+_ANDROID_SRP = "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2"
+_MEASURED_BATCH = {
+    **_BATCH_RESPONSE,
+    "storyRuns": [
+        {
+            **_BATCH_RESPONSE["storyRuns"][0],
+            "platforms": [
+                {"platform": "ios", "srpId": _IOS_SRP, "executionState": "completed"},
+                {"platform": "android", "srpId": _ANDROID_SRP, "executionState": "completed"},
+            ],
+        }
+    ],
+}
+
+
+def _snapshot(ios: int | None, android: int | None) -> dict:
+    def target(target_id: str, srp_id: str, count: int | None) -> dict:
+        srp = {"srpId": srp_id, "storyRunId": _RUN_UUID, "perfWarningCount": count}
+        return {"batchTargetId": target_id, "perfWarningCount": count, "srps": [srp]}
+
+    return {
+        "status": "completed",
+        "targets": [
+            target(_IOS_TARGET_UUID, _IOS_SRP, ios),
+            target(_ANDROID_TARGET_UUID, _ANDROID_SRP, android),
+        ],
+    }
+
+
+class TestGetBatchPerformanceWarnings:
+    def _get(self, tmp_path, snapshot: dict, json_mode: bool = False):
+        client = _mock_client()
+        client.get = _get_routes(_MEASURED_BATCH, snapshot)
+        with patch("minitest_cli.commands.batch.ApiClient", return_value=client):
+            return _run_with_context(["get", _BATCH_UUID], _make_settings(tmp_path), json_mode)
+
+    def test_get_shows_warning_count_per_target_and_scenario_run(self, tmp_path) -> None:
+        result = self._get(tmp_path, _snapshot(ios=0, android=3))
+
+        assert result.exit_code == 0
+        assert "Performance warnings (never change the verdict):" in result.output
+        assert "Android phone: 3 performance warnings" in result.output
+        assert "iPhone: 0 performance warnings" in result.output
+        assert "Perf warnings" in result.output
+
+    def test_get_json_sets_count_on_targets_and_platforms(self, tmp_path) -> None:
+        result = self._get(tmp_path, _snapshot(ios=0, android=3), json_mode=True)
+
+        data = json.loads(result.output)
+        assert [t["perfWarningCount"] for t in data["targets"]] == [0, 3]
+        platforms = data["storyRuns"][0]["platforms"]
+        assert [p["perfWarningCount"] for p in platforms] == [0, 3]
+
+    def test_get_says_nothing_when_performance_is_not_monitored(self, tmp_path) -> None:
+        human = self._get(tmp_path, _snapshot(ios=None, android=None))
+        data = json.loads(self._get(tmp_path, _snapshot(None, None), json_mode=True).output)
+
+        assert "erformance" not in human.output
+        assert "Perf warnings" not in human.output
+        assert "perfWarningCount" not in data["targets"][0]

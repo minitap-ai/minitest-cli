@@ -8,6 +8,12 @@ import typer
 from minitest_cli.api.client import ApiClient
 from minitest_cli.commands.batch_delete import delete
 from minitest_cli.commands.batch_helpers import batches_base_path
+from minitest_cli.commands.batch_performance import (
+    add_perf_counts,
+    counts_by_story_run,
+    fetch_perf_counts,
+    perf_target_lines,
+)
 from minitest_cli.commands.run_asks_helpers import count_waiting, warn_waiting
 from minitest_cli.commands.deprecated_alias import deprecated_option, merge_deprecated_option
 from minitest_cli.commands.run_display import _derive_run_status
@@ -19,6 +25,7 @@ from minitest_cli.commands.run_helpers import (
 )
 from minitest_cli.commands.target_summary import print_targets
 from minitest_cli.models.batch import BatchListItem, BatchListResponse, BatchResponse
+from minitest_cli.models.batch_snapshot import BatchSnapshot
 from minitest_cli.utils.output import output, print_info, print_success, print_table
 
 app = typer.Typer(name="batch", help="List, inspect, cancel and delete runs (Runs in the webapp).")
@@ -116,18 +123,22 @@ def get_batch(
     settings, app_id, json_mode = resolve_app()
     ensure_uuid(batch_id, kind="batch id")
 
-    async def _get() -> tuple[BatchResponse, int | None]:
+    async def _get() -> tuple[BatchResponse, int | None, BatchSnapshot | None]:
         async with ApiClient(settings) as client:
             resp = await client.get(f"{batches_base_path(app_id)}/{batch_id}")
-        handle_response_error(resp, resource="Batch")
-        return BatchResponse.model_validate(resp.json()), await count_waiting(settings, batch_id)
+            handle_response_error(resp, resource="Batch")
+            perf = await fetch_perf_counts(client, app_id, batch_id)
+        batch = BatchResponse.model_validate(resp.json())
+        return batch, await count_waiting(settings, batch_id), perf
 
-    batch, waiting = run_api_call(_get())
+    batch, waiting, perf = run_api_call(_get())
 
     if json_mode:
         payload = batch.model_dump(mode="json", by_alias=True)
         if waiting is not None:
             payload["waitingQuestions"] = waiting
+        if perf is not None:
+            add_perf_counts(payload, perf)
         output(payload, json_mode=True)
         return
 
@@ -140,23 +151,28 @@ def get_batch(
     warn_waiting(batch.id, waiting)
 
     print_targets(batch.targets)
+    if perf is not None:
+        print_info("Performance warnings (never change the verdict):")
+        for line in perf_target_lines(batch, perf):
+            print_info(line)
 
+    run_counts = counts_by_story_run(perf) if perf is not None else None
+    headers = ["Run ID", "Scenario", "Status", "Created"]
+    if run_counts is not None:
+        headers.append("Perf warnings")
     rows: list[list[str]] = []
     for r in batch.story_runs:
-        rows.append(
-            [
-                r.id,
-                r.user_story_name or r.user_story_id,
-                _derive_run_status(r),
-                r.created_at.strftime("%Y-%m-%d %H:%M"),
-            ]
-        )
+        row = [
+            r.id,
+            r.user_story_name or r.user_story_id,
+            _derive_run_status(r),
+            r.created_at.strftime("%Y-%m-%d %H:%M"),
+        ]
+        if run_counts is not None:
+            row.append(str(run_counts.get(r.id, 0)))
+        rows.append(row)
     if rows:
-        print_table(
-            ["Run ID", "Scenario", "Status", "Created"],
-            rows,
-            title=f"Scenario runs ({len(rows)})",
-        )
+        print_table(headers, rows, title=f"Scenario runs ({len(rows)})")
 
 
 @app.command()

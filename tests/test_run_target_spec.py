@@ -107,6 +107,23 @@ class TestTargetsInTheBatchBody:
             {"platform": "web", "browser": "chrome", "browserVersionRequested": "156"},
         ]
 
+    def test_desktop_and_tablet_safari_run_on_macos(self, tmp_path):
+        path = tmp_path / "targets.json"
+        tablet = {"platform": "web", "browser": "safari", "viewport": "tablet"}
+        path.write_text(json.dumps([tablet]))
+
+        result, backend = _run(
+            tmp_path,
+            ["all", "--target", "platform=web,browser=safari,viewport=desktop",
+             "--targets-file", str(path)],
+        )  # fmt: skip
+
+        assert result.exit_code == 0, result.output
+        assert backend.bodies[0]["targets"] == [
+            {"platform": "web", "browser": "safari", "viewport": "pc"},
+            {"platform": "web", "browser": "safari", "viewport": "tablet"},
+        ]
+
     def test_targets_file_reads_the_same_keys(self, tmp_path):
         path = tmp_path / "targets.json"
         path.write_text(
@@ -210,6 +227,14 @@ class TestTargetsRefusedLocally:
                 ["--target", "platform=web,browser=chrome,version=157,viewport=mobile"],
                 "viewport=mobile",
             ),
+            (
+                ["--target", "platform=web,browser=safari,viewport=mobile"],
+                "Safari on a phone is an iPhone, platform=ios",
+            ),
+            (
+                ["--target", "platform=web,browser=safari,viewport=desktop,version=27"],
+                "version does not apply to Safari",
+            ),
             (["--target", "platform=ios,colour=red"], "unknown key 'colour'"),
             (["--target", "platform=android,os=15"], "needs a build"),
             (["--target", "platform=ios", "--target", "platform=ios"], "listed twice"),
@@ -260,6 +285,12 @@ class TestTargetsRefusedByTheServer:
                 [{"loc": ["body", "targets", 0], "msg": "Value error, browser_version_requested is "
                   "not available for this workspace yet"}],
                 "Browser versions are not enabled for this workspace.",
+            ),
+            (
+                422,
+                [{"loc": ["body", "targets", 0], "msg": "Value error, Safari on a desktop or"
+                  " tablet screen is not enabled for this workspace"}],
+                "Safari on macOS is not enabled for this workspace.",
             ),
             (409, "Build is no longer available in TestFlight", "The run was refused"),
         ],

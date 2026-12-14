@@ -15,7 +15,7 @@ from minitest_cli.models.targets import (
 )
 from minitest_cli.utils.output import print_error
 
-BROWSERS = ("chrome", "edge", "firefox")
+BROWSERS = ("chrome", "edge", "firefox", "safari")
 _VERSION = re.compile(r"^\d+(\.\d+)*$")
 
 
@@ -35,12 +35,24 @@ def _forbid(spec: TargetSpec, keys: Iterable[str], reason: str) -> None:
             raise TargetSpecError(f"{key} {reason}")
 
 
+def _check_safari(spec: TargetSpec) -> None:
+    if spec.viewport == "mobile":
+        raise TargetSpecError(
+            "browser=safari runs on macOS (viewport=desktop or tablet):"
+            " Safari on a phone is an iPhone, platform=ios"
+        )
+    if spec.version is not None:
+        raise TargetSpecError("version does not apply to Safari: it follows the macOS machine")
+
+
 def _check_web(spec: TargetSpec) -> TargetSpec:
     if spec.backend == "physical":
         raise TargetSpecError("backend=physical needs a native platform (ios or android)")
     if spec.device is not None:
         raise TargetSpecError("device does not apply to web targets: use viewport=")
     _forbid(spec, ("model", "os", "build"), "does not apply to web targets")
+    if spec.browser == "safari":
+        _check_safari(spec)
     if spec.version is not None:
         if spec.browser is None:
             raise TargetSpecError("version needs browser=")

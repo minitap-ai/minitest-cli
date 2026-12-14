@@ -34,8 +34,9 @@ TargetOpt = Annotated[
             "A target as key=value pairs, repeatable: platform (ios|android|vega|web,"
             " required), backend (cloud|physical), device (phone|tablet|tv; tv on a TV app:"
             " Android TV, Apple TV simulator, Fire TV Vega simulator with platform=vega),"
-            " model, os, browser (chrome|edge|firefox), version (browser major), viewport"
-            " (desktop|tablet|mobile), build. E.g. platform=ios,os=27 or"
+            " model, os, browser (chrome|edge|firefox|safari), version (browser major, not"
+            " Safari), viewport (desktop|tablet|mobile; Safari: desktop|tablet), build."
+            " E.g. platform=ios,os=27 or"
             ' "platform=ios,backend=physical,model=iPhone 13". On a Fire OS TV app,'
             " platform=android,backend=physical runs on a farm Fire TV (model optional)."
         ),

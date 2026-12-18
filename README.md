@@ -306,7 +306,8 @@ tenant API key (`MINITEST_API_KEY`).
 | `minitest build` | Native iOS/Android build management |
 | `minitest run`   | Start runs and inspect their scenario runs |
 | `minitest batch` | List, inspect, cancel and delete runs (a batch is a Run in the webapp) |
-| `minitest schedules` | Scheduled runs: run scenarios at a set time and post a Slack summary |
+| `minitest schedules` | Scheduled runs: run scenarios at a set time and send a report to Slack or by email |
+| `minitest members` | Workspace members: who a schedule report can email |
 | `minitest script-runs` | Your own test suites run on Minitap (Appium hub, Selenium and Playwright on Minitap browsers, Maestro and Espresso jobs with `submit`): runs, tests, recordings, Appium, driver and browser logs, Playwright traces, JUnit |
 | `minitest issues` | Read app issues and their fix prompts, mark them fixed |
 | `minitest skill` | Print the CLI skill for your AI coding agent (not app skills) |

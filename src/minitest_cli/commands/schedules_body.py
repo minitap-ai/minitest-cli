@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from minitest_cli.api.client import ApiClient
+from minitest_cli.commands.schedules_report import ReportFlags, email_recipients
 from minitest_cli.commands.schedules_scope import ScopeFlags, resolve_scope
 from minitest_cli.commands.schedules_spec import (
     DAY_PRESETS,
@@ -18,8 +19,9 @@ from minitest_cli.commands.schedules_options import Family
 from minitest_cli.commands.target_spec import collect_specs
 from minitest_cli.commands.schedules_where import NativeLane, WhereFlags, resolve_where
 from minitest_cli.models.targets import DeviceType
+from minitest_cli.models.tenant_roles import TenantRole
 
-_REQUIRED = {"name": "--name", "timeOfDay": "--at", "slackChannelId": "--slack-channel"}
+_REQUIRED = {"name": "--name", "timeOfDay": "--at"}
 
 
 @dataclass
@@ -33,6 +35,7 @@ class SpecFlags:
     post_all_clear: bool | None
     scope: ScopeFlags
     where: WhereFlags
+    report: ReportFlags
 
     def plain_fields(self) -> dict[str, Any]:
         self.scope.check()
@@ -45,24 +48,37 @@ class SpecFlags:
             fields["days"] = parse_days(self.days)
         if self.timezone is not None:
             fields["timezone"] = check_timezone(self.timezone)
-        if self.slack_channel is not None:
+        if self.report.no_slack:
+            if self.slack_channel is not None or self.slack_channel_name is not None:
+                fail("Pass --slack-channel or --no-slack, not both.")
+            fields["slackChannelId"] = None
+            fields["slackChannelName"] = None
+        elif self.slack_channel is not None:
             fields["slackChannelId"] = self.slack_channel
             fields["slackChannelName"] = (self.slack_channel_name or self.slack_channel).lstrip("#")
         elif self.slack_channel_name is not None:
             fields["slackChannelName"] = self.slack_channel_name.lstrip("#")
         if self.post_all_clear is not None:
             fields["postAllClear"] = self.post_all_clear
-        return fields
+        return {**fields, **self.report.prompt_fields()}
+
+    async def email_fields(
+        self, app_id: str, current: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        current_recipients = (current or {}).get("emailRecipients")
+        recipients = await email_recipients(self.report, current_recipients, app_id)
+        return {} if recipients is None else {"emailRecipients": recipients}
 
 
 async def full_body(
     client: ApiClient, app_id: str, spec: SpecFlags, base: dict[str, Any]
 ) -> dict[str, Any]:
     """A complete schedule: ``base`` (a file or a saved schedule) with the flags on top."""
-    body = {**base, **spec.plain_fields()}
+    body = {**base, **spec.plain_fields(), **await spec.email_fields(app_id)}
     body.setdefault("days", DAY_PRESETS["weekdays"])
     body.setdefault("timezone", local_timezone())
-    body.setdefault("slackChannelName", body.get("slackChannelId"))
+    if body.get("slackChannelId"):
+        body.setdefault("slackChannelName", body["slackChannelId"])
     missing = [flag for key, flag in _REQUIRED.items() if not body.get(key)]
     if missing:
         fail(f"Missing {', '.join(missing)} (or put them in --from-file).")
@@ -81,7 +97,7 @@ async def patch_body(
     from_file: dict[str, Any],
 ) -> dict[str, Any]:
     """Only the fields the flags or the file change."""
-    body = {**from_file, **spec.plain_fields()}
+    body = {**from_file, **spec.plain_fields(), **await spec.email_fields(app_id, current)}
     if spec.where.given:
         body.update(resolve_where(spec.where, {**current, **from_file}))
     if spec.scope.given:
@@ -120,6 +136,14 @@ def spec_flags(
     drop: list[Family] | None = None,
     target: list[str] | None = None,
     targets_file: Path | None = None,
+    no_slack: bool = False,
+    email_member: list[str] | None = None,
+    email_role: list[TenantRole] | None = None,
+    report_prompt: str | None = None,
+    report_prompt_file: Path | None = None,
+    clear_email: bool = False,
+    drop_email_member: list[str] | None = None,
+    drop_email_role: list[TenantRole] | None = None,
 ) -> SpecFlags:
     return SpecFlags(
         name=name,
@@ -140,5 +164,15 @@ def spec_flags(
             ),
             drop=[family.value for family in drop or []],
             specs=collect_specs(target, targets_file),
+        ),
+        report=ReportFlags(
+            no_slack=no_slack,
+            email_members=email_member,
+            email_roles=email_role,
+            prompt=report_prompt,
+            prompt_file=report_prompt_file,
+            clear_email=clear_email,
+            drop_members=drop_email_member,
+            drop_roles=drop_email_role,
         ),
     )

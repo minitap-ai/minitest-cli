@@ -1,4 +1,4 @@
-"""Rendering of a schedule's fires (what each night did) and of a preview (what tonight would)."""
+"""Rendering of a schedule's fires (what each night did, its report) and of a preview."""
 
 from typing import Any
 
@@ -8,7 +8,9 @@ from minitest_cli.commands.schedules_display import (
     plural,
     where_label,
 )
-from minitest_cli.utils.output import print_info, print_success, print_table, print_warning
+from minitest_cli.commands.schedules_spec import fail
+from minitest_cli.commands.user_story_helpers import is_json_mode
+from minitest_cli.utils.output import output, print_info, print_success, print_table, print_warning
 
 SKIP_REASONS = {
     "out_of_credits": "the workspace ran out of credits",
@@ -22,7 +24,9 @@ SKIP_REASONS = {
     "no_phone_free": "no phone was free",
 }
 PLATFORM_LABELS = {"ios": "iOS", "android": "Android"}
-FIRE_HEADERS = ["Scheduled for", "Result", "Checks", "New", "Still open", "Fixed", "Tested", "Run"]
+FIRE_HEADERS = [
+    "Scheduled for", "Result", "Checks", "New", "Still open", "Fixed", "Tested", "Run", "Report"
+]  # fmt: skip
 
 
 def _platform(platform: str) -> str:
@@ -44,6 +48,11 @@ def _tested(summary: dict[str, Any]) -> str:
 
 
 def fire_row(fire: dict[str, Any], timezone: str) -> list[str]:
+    subject = str((fire.get("report") or {}).get("subject") or "-")
+    return [*_verdict_cells(fire, timezone), subject]
+
+
+def _verdict_cells(fire: dict[str, Any], timezone: str) -> list[str]:
     when = local_time(fire.get("scheduledFor"), timezone)
     run = str(fire.get("batchId") or "-")
     summary = fire.get("summary")
@@ -67,12 +76,32 @@ def print_fires(fires: list[dict[str, Any]], schedule: dict[str, Any]) -> None:
         return
     rows = [fire_row(fire, schedule["timezone"]) for fire in fires]
     print_table(FIRE_HEADERS, rows, title=f"{schedule['name']}: last {plural(len(fires), 'run')}")
-    print_info("Open a run with `minitest batch get <run>`.")
+    print_info(
+        "Open a run with `minitest batch get <run>`, its report with"
+        " `minitest schedules fires <schedule> --report <run>`."
+    )
+
+
+def print_report(fires: list[dict[str, Any]], ref: str, schedule: dict[str, Any]) -> None:
+    fire = next((f for f in fires if ref.strip() in (f.get("id"), f.get("batchId"))), None)
+    if fire is None:
+        fail(f"No recent run of {schedule['name']} matches {ref}.")
+    report = fire.get("report")
+    if is_json_mode():
+        output(report, json_mode=True)
+        return
+    if not report:
+        print_info("This run has no report yet.")
+        return
+    when = local_time(report.get("reportedAt"), schedule["timezone"])
+    written = "the report agent" if report.get("writtenBy") == "agent" else "the default template"
+    print_info(f"Reported {when}, written by {written}.")
+    print(f"{report.get('subject')}\n\n{report.get('body')}")  # noqa: T201
 
 
 def print_fire_started(fire: dict[str, Any]) -> None:
     if fire.get("status") == "skipped":
-        print_warning(f"{skip_label(fire.get('skipReason'))}. The night is recorded and posted.")
+        print_warning(f"{skip_label(fire.get('skipReason'))}. The night is recorded and reported.")
         return
     batch = fire.get("batchId")
     print_success(f"Run started: {batch}")

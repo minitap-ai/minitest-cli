@@ -1,4 +1,4 @@
-"""Scheduled runs: rules that start a run on their own and post one Slack summary each time."""
+"""Scheduled runs: rules that start a run on their own and send one report each time."""
 
 from typing import Annotated, Any
 
@@ -14,7 +14,8 @@ from minitest_cli.commands.schedules_helpers import (
     schedules_path,
     send,
 )
-from minitest_cli.commands.schedules_history import print_fire_started, print_fires
+from minitest_cli.commands.schedules_history import print_fire_started, print_fires, print_report
+from minitest_cli.commands.schedules_report import recipient_emails
 from minitest_cli.commands.schedules_update import update
 from minitest_cli.commands.user_story_helpers import is_json_mode
 from minitest_cli.utils.confirm import confirm_or_exit
@@ -22,10 +23,11 @@ from minitest_cli.utils.output import output, print_info, print_success, print_t
 
 app = typer.Typer(
     name="schedules",
-    help="Scheduled runs: run scenarios at a set time and post a summary to Slack.",
+    help="Scheduled runs: run scenarios at a set time and send a report to Slack or by email.",
     no_args_is_help=True,
 )
 ScheduleRef = Annotated[str, typer.Argument(help="Schedule name or ID.")]
+_MAX_FIRES = 30
 _LIST_COLUMNS = ["Name", "Status", "When", "Next run", "What runs", "Duration", "ID"]
 
 
@@ -45,12 +47,17 @@ def list_schedules() -> None:
 
 @app.command(name="get")
 def get_schedule(schedule_ref: ScheduleRef) -> None:
-    """Show one schedule: what runs, where, when, and where the summary goes."""
-    schedule = call_api(lambda client, app_id: resolve_schedule(client, app_id, schedule_ref))
+    """Show one schedule: what runs, where, when, and where the report goes."""
+
+    async def _get(client: ApiClient, app_id: str) -> tuple[dict[str, Any], dict[str, str]]:
+        schedule = await resolve_schedule(client, app_id, schedule_ref)
+        return schedule, {} if is_json_mode() else await recipient_emails(schedule)
+
+    schedule, emails = call_api(_get)
     if is_json_mode():
         output(schedule, json_mode=True)
         return
-    print_schedule(schedule)
+    print_schedule(schedule, emails)
 
 
 def _set_paused(schedule_ref: str, paused: bool) -> None:
@@ -118,7 +125,7 @@ def restore(
 
 @app.command(name="run")
 def run_now(schedule_ref: ScheduleRef) -> None:
-    """Run a schedule now, through the same path as its nightly start (posts to Slack too)."""
+    """Run a schedule now, through the same path as its nightly start (sends its report too)."""
 
     async def _run(client: ApiClient, app_id: str) -> dict[str, Any]:
         schedule = await resolve_schedule(client, app_id, schedule_ref)
@@ -135,16 +142,24 @@ def run_now(schedule_ref: ScheduleRef) -> None:
 def fires(
     schedule_ref: ScheduleRef,
     limit: Annotated[int, typer.Option("--limit", min=1, max=30, help="How many runs.")] = 5,
+    report: Annotated[
+        str | None,
+        typer.Option("--report", help="Print the full report of this fire (fire or run ID)."),
+    ] = None,
 ) -> None:
-    """A schedule's recent runs, newest first: verdict, new and still-open problems, or
-    why a night didn't run."""
+    """A schedule's recent runs, newest first: verdict, new and still-open problems, the
+    report's subject, or why a night didn't run."""
 
     async def _fires(client: ApiClient, app_id: str) -> tuple[dict[str, Any], Any]:
         schedule = await resolve_schedule(client, app_id, schedule_ref)
         path = f"{schedules_path(app_id)}/{schedule['id']}/fires"
-        return schedule, await send(client, "GET", path, params={"limit": limit})
+        params = {"limit": _MAX_FIRES if report else limit}
+        return schedule, await send(client, "GET", path, params=params)
 
     schedule, history = call_api(_fires)
+    if report:
+        print_report(history, report, schedule)
+        return
     if is_json_mode():
         output(history, json_mode=True)
         return

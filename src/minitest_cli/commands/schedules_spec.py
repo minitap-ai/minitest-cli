@@ -1,4 +1,4 @@
-"""Parse the When / Summary flags of `minitest schedules create|update` into API fields."""
+"""Parse the When / Report flags of `minitest schedules create|update` into API fields."""
 
 import os
 import re
@@ -31,6 +31,7 @@ RESPONSE_ONLY = {
     "nextRunAt",
     "scenarioCount",
     "etaSeconds",
+    "defaultReportPrompt",
 }
 
 

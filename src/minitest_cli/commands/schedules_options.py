@@ -11,7 +11,7 @@ from minitest_cli.models.targets import DeviceType
 When = "When"
 What = "What runs"
 Where = "Where"
-Summary = "Summary"
+Report = "Report"
 
 
 class Family(StrEnum):
@@ -174,8 +174,8 @@ SlackChannelOpt = Annotated[
     str | None,
     typer.Option(
         "--slack-channel",
-        help="Slack channel ID the summary is posted to, e.g. C0123ABCD.",
-        rich_help_panel=Summary,
+        help="Slack channel ID the report is posted to, e.g. C0123ABCD.",
+        rich_help_panel=Report,
     ),
 ]
 SlackChannelNameOpt = Annotated[
@@ -183,7 +183,7 @@ SlackChannelNameOpt = Annotated[
     typer.Option(
         "--slack-channel-name",
         help="Channel name shown in Minitest (default: the ID).",
-        rich_help_panel=Summary,
+        rich_help_panel=Report,
     ),
 ]
 PostAllClearOpt = Annotated[
@@ -191,6 +191,6 @@ PostAllClearOpt = Annotated[
     typer.Option(
         "--post-all-clear/--no-post-all-clear",
         help="Also post on all-clear nights (create default: yes).",
-        rich_help_panel=Summary,
+        rich_help_panel=Report,
     ),
 ]

@@ -172,6 +172,14 @@ class TestMembersList:
         assert result.exit_code == 0, result.output
         assert [m["email"] for m in json.loads(result.stdout)] == ["jane@acme.com"]
 
+    def test_app_can_also_follow_the_command(self, tmp_path):
+        backend = ReportBackend()
+
+        result = _invoke(tmp_path, backend, members.app, ["--app", APP], json_mode=True)
+
+        assert result.exit_code == 0, result.output
+        assert [r.url.path for r in backend.requests] == [f"/api/v1/apps/{APP}/members"]
+
     def test_an_older_server_without_the_members_route_says_so(self, tmp_path):
         backend = ReportBackend()
         backend.members_route = False

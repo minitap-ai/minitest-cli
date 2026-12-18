@@ -65,11 +65,15 @@ def list_members(
         list[TenantRole] | None,
         typer.Option("--role", help="Only members with this role (repeatable)."),
     ] = None,
+    app_ref: Annotated[
+        str | None,
+        typer.Option("--app", help="App ID or name; the same as the global --app."),
+    ] = None,
 ) -> None:
     """List the members who can reach the app (--app): email, role and user ID."""
     settings = get_settings()
     require_auth(settings)
-    app_id = resolve_app_id(settings, get_app_flag())
+    app_id = resolve_app_id(settings, app_ref or get_app_flag())
     members = run_api_call(fetch_members(settings, app_id))
     if role:
         members = [m for m in members if m.get("role") in role]

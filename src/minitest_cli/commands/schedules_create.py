@@ -37,7 +37,15 @@ from minitest_cli.commands.schedules_options import (
     UrlOpt,
     WebBranchOpt,
 )
+from minitest_cli.commands.schedules_report_options import (
+    EmailMemberOpt,
+    EmailRoleOpt,
+    NoSlackOpt,
+    ReportPromptFileOpt,
+    ReportPromptOpt,
+)
 from minitest_cli.commands.target_spec import TargetOpt, TargetsFileOpt
+from minitest_cli.commands.schedules_report import recipient_emails
 from minitest_cli.commands.schedules_spec import RESPONSE_ONLY, load_file
 from minitest_cli.commands.user_story_helpers import is_json_mode
 from minitest_cli.utils.output import output, print_success
@@ -70,25 +78,35 @@ def create(
     slack_channel: SlackChannelOpt = None,
     slack_channel_name: SlackChannelNameOpt = None,
     post_all_clear: PostAllClearOpt = None,
+    no_slack: NoSlackOpt = False,
+    email_member: EmailMemberOpt = None,
+    email_role: EmailRoleOpt = None,
+    report_prompt: ReportPromptOpt = None,
+    report_prompt_file: ReportPromptFileOpt = None,
     paused: Annotated[bool, typer.Option("--paused", help="Save it paused.")] = False,
     from_file: FromFileOpt = None,
 ) -> None:
-    """Create a schedule: a rule that starts a run on its own and posts a Slack summary."""
+    """Create a schedule: a rule that starts a run on its own and reports it.
+
+    An agent writes the report; it goes to Slack, to members by email, or only to the
+    schedule history when neither is set.
+    """
     spec = spec_flags(**{k: v for k, v in locals().items() if k not in {"paused", "from_file"}})
     base = load_file(from_file) if from_file else {}
     if paused:
         base["paused"] = True
 
-    async def _create(client: ApiClient, app_id: str) -> dict[str, Any]:
+    async def _create(client: ApiClient, app_id: str) -> tuple[dict[str, Any], dict[str, str]]:
         body = await full_body(client, app_id, spec, base)
-        return await send(client, "POST", schedules_path(app_id), json=body)
+        saved = await send(client, "POST", schedules_path(app_id), json=body)
+        return saved, await recipient_emails(saved)
 
-    schedule = call_api(_create)
+    schedule, emails = call_api(_create)
     if is_json_mode():
         output(schedule, json_mode=True)
         return
     print_success(f"Schedule created: {schedule['name']} ({schedule['id']})")
-    print_schedule(schedule)
+    print_schedule(schedule, emails)
 
 
 def preview(
@@ -131,8 +149,8 @@ def preview(
     params = {k: v for k, v in locals().items() if k not in {"schedule_ref", "from_file"}}
     spec = spec_flags(**params, post_all_clear=None)
     from_file_body = load_file(from_file) if from_file else {}
-    # The API validates a full schedule; a preview never saves or posts, so these never show.
-    placeholder = {"name": "preview", "slackChannelId": "preview", "slackChannelName": "preview"}
+    # The API validates a full schedule; a preview never saves, so the name never shows.
+    placeholder = {"name": "preview"}
 
     async def _preview(client: ApiClient, app_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
         saved: dict[str, Any] = {}

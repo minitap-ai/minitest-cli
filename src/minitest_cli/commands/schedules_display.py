@@ -96,10 +96,34 @@ def where_label(schedule: dict[str, Any]) -> str:
     return f"{where} on {_source_label(web_source)}" if web_source else where
 
 
-def schedule_rows(schedule: dict[str, Any]) -> dict[str, str]:
-    paused = schedule.get("paused")
-    channel = schedule.get("slackChannelName")
+_ROLE_LABELS = {"owner": "owners", "admin": "admins", "user": "members", "viewer": "viewers"}
+
+
+def outputs_label(schedule: dict[str, Any], emails: dict[str, str] | None = None) -> str:
+    channel_id = schedule.get("slackChannelId")
+    slack = (
+        f"Slack #{schedule.get('slackChannelName') or channel_id} ({channel_id})"
+        if channel_id
+        else "no Slack"
+    )
+    recipients = schedule.get("emailRecipients") or {}
+    names = [str(_ROLE_LABELS.get(role, role)) for role in recipients.get("roles") or []]
+    names += [str((emails or {}).get(uid, uid)) for uid in recipients.get("userIds") or []]
+    email = f"email to {', '.join(names)}" if names else "no email"
     all_clear = "" if schedule.get("postAllClear", True) else " (problems only)"
+    return f"{slack}, {email}{all_clear}"
+
+
+def prompt_label(schedule: dict[str, Any]) -> str:
+    prompt = (schedule.get("reportPrompt") or "").strip()
+    if not prompt:
+        return "default"
+    first, _, rest = prompt.partition("\n")
+    return f"{first}…" if rest.strip() else first
+
+
+def schedule_rows(schedule: dict[str, Any], emails: dict[str, str] | None = None) -> dict[str, str]:
+    paused = schedule.get("paused")
     return {
         "Name": str(schedule.get("name")),
         "ID": str(schedule.get("id", "-")),
@@ -109,10 +133,11 @@ def schedule_rows(schedule: dict[str, Any]) -> dict[str, str]:
         "What runs": scope_label(schedule.get("scope") or {}, schedule.get("scenarioCount")),
         "Where": where_label(schedule),
         "Duration": duration_label(schedule.get("etaSeconds")),
-        "Summary": f"#{channel} ({schedule.get('slackChannelId')}){all_clear}",
+        "Report": outputs_label(schedule, emails),
+        "Prompt": prompt_label(schedule),
     }
 
 
-def print_schedule(schedule: dict[str, Any]) -> None:
-    for key, value in schedule_rows(schedule).items():
+def print_schedule(schedule: dict[str, Any], emails: dict[str, str] | None = None) -> None:
+    for key, value in schedule_rows(schedule, emails).items():
         print(f"{key + ':':<11} {value}")  # noqa: T201

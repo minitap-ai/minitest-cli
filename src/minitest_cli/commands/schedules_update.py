@@ -36,7 +36,18 @@ from minitest_cli.commands.schedules_options import (
     UrlOpt,
     WebBranchOpt,
 )
+from minitest_cli.commands.schedules_report_options import (
+    ClearEmailOpt,
+    DropEmailMemberOpt,
+    DropEmailRoleOpt,
+    EmailMemberOpt,
+    EmailRoleOpt,
+    NoSlackOpt,
+    ReportPromptFileOpt,
+    ReportPromptOpt,
+)
 from minitest_cli.commands.target_spec import TargetOpt, TargetsFileOpt
+from minitest_cli.commands.schedules_report import recipient_emails
 from minitest_cli.commands.schedules_spec import load_file
 from minitest_cli.commands.user_story_helpers import is_json_mode
 from minitest_cli.utils.output import output, print_success
@@ -71,6 +82,14 @@ def update(
     slack_channel: SlackChannelOpt = None,
     slack_channel_name: SlackChannelNameOpt = None,
     post_all_clear: PostAllClearOpt = None,
+    no_slack: NoSlackOpt = False,
+    email_member: EmailMemberOpt = None,
+    email_role: EmailRoleOpt = None,
+    drop_email_member: DropEmailMemberOpt = None,
+    drop_email_role: DropEmailRoleOpt = None,
+    clear_email: ClearEmailOpt = False,
+    report_prompt: ReportPromptOpt = None,
+    report_prompt_file: ReportPromptFileOpt = None,
     from_file: FromFileOpt = None,
 ) -> None:
     """Change a schedule. Only what you pass changes.
@@ -82,14 +101,16 @@ def update(
     spec = spec_flags(**params)
     from_file_body = load_file(from_file) if from_file else {}
 
-    async def _update(client: ApiClient, app_id: str) -> dict[str, Any]:
+    async def _update(client: ApiClient, app_id: str) -> tuple[dict[str, Any], dict[str, str]]:
         current = await resolve_schedule(client, app_id, schedule_ref)
         body = await patch_body(client, app_id, spec, current, from_file_body)
-        return await send(client, "PATCH", f"{schedules_path(app_id)}/{current['id']}", json=body)
+        path = f"{schedules_path(app_id)}/{current['id']}"
+        saved = await send(client, "PATCH", path, json=body)
+        return saved, await recipient_emails(saved)
 
-    schedule = call_api(_update)
+    schedule, emails = call_api(_update)
     if is_json_mode():
         output(schedule, json_mode=True)
         return
     print_success(f"Schedule updated: {schedule['name']}")
-    print_schedule(schedule)
+    print_schedule(schedule, emails)

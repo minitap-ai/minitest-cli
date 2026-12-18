@@ -23,6 +23,7 @@ from minitest_cli.commands import (
     issues,
     knowledge,
     knowledge_documents,
+    members,
     persona,
     pr,
     reference,
@@ -81,6 +82,7 @@ app.add_typer(env.app)
 app.add_typer(workspace_private_network.app)
 app.add_typer(run.app)
 app.add_typer(schedules.app)
+app.add_typer(members.app)
 app.add_typer(targets_catalog.app)
 app.add_typer(issues.app)
 app.add_typer(batch.app)

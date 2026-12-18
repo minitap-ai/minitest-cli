@@ -8,7 +8,7 @@ description: >
   affects UI, navigation, or user journeys to check if existing tests need
   to be updated.
 metadata:
-  cli-version: "0.56.0"
+  cli-version: "1.10.0"
 ---
 
 # Minitest CLI
@@ -1701,21 +1701,26 @@ The CLI itself never parses webapp URLs.
 ### 10. Scheduled runs (`minitest schedules`)
 
 A schedule runs scenarios on its own at a set time (e.g. weekdays 03:00 in
-Europe/Oslo) and posts one Slack summary per start. Create one when the user
+Europe/Oslo) and sends one agent-written report per start. Create one when the user
 wants the app checked without anyone pressing Run ("every night", "watch
 production"); for one-off runs use `run start` / `run all`, for per-commit
-checks the CI pattern below. Confirm the Slack channel ID and show
-`schedules preview` (scenarios per night, duration, builds it would pick) before
-saving: every start spends credits.
+checks the CI pattern below. Ask where the report goes: a Slack channel ID,
+workspace members by email (`--email-role admin`, `--email-member <email>`; see
+`minitest --app $APP members list`), or nowhere (it then only shows in `schedules fires`).
+Show `schedules preview` (scenarios per night, duration, builds it would pick)
+before saving: every start spends credits.
 
 ```bash
 # Create: tagged scenarios on desktop Chrome, weekdays at 03:00 (machine timezone by default)
 minitest --json --app $APP schedules create --name "Nightly sanity check" --at 03:00 \
-  --tag smoke --url https://www.example.com --browser chrome --slack-channel C0123ABCD
-# Run it now (same path as the nightly start; posts to Slack)
+  --tag smoke --url https://www.example.com --browser chrome --slack-channel C0123ABCD \
+  --email-role admin --report-prompt "Lead with checkout problems."
+# Run it now (same path as the nightly start; sends the report)
 minitest --json --app $APP schedules run "Nightly sanity check"
 # Read the last nights: verdict, new / still-open / fixed issues, what was tested
 minitest --json --app $APP schedules fires "Nightly sanity check" --limit 5
+# One night's full report (subject + markdown body)
+minitest --app $APP schedules fires "Nightly sanity check" --report <fire-or-run-id>
 ```
 
 A night that didn't run is a fire with `status: "skipped"` and **always a
@@ -1922,12 +1927,13 @@ the runs. Use `run verdicts <batch_id>` when you actually want the outcomes.
 | Target logs (device log, crash report, console, HAR) | `minitest --json --app ID run logs <run_id> [--platform P] [--target-id ID] [--out DIR]` |
 | Cancel batch        | `minitest --json --app ID batch cancel <batch_id>`                                       |
 | Delete finished runs | `minitest --json --app ID batch delete <batch_id>... --yes`                             |
-| Create a schedule   | `minitest --json --app ID schedules create --name N --at 03:00 [--days weekdays] [--timezone Europe/Oslo] [--tag T \| --scenario S] (--url U --browser chrome \| --android [--android-build ID]) --slack-channel C…` — see [`commands/schedules.md`](commands/schedules.md) |
+| Create a schedule   | `minitest --json --app ID schedules create --name N --at 03:00 [--days weekdays] [--timezone Europe/Oslo] [--tag T \| --scenario S] (--url U --browser chrome \| --android [--android-build ID]) [--slack-channel C…] [--email-role admin] [--email-member E] [--report-prompt P]` — report to Slack, email, or nowhere; see [`commands/schedules.md`](commands/schedules.md) |
 | Preview a schedule  | `minitest --json --app ID schedules preview <schedule>` (or the `create` flags): duration, builds tonight would pick |
 | List / show schedules | `minitest --json --app ID schedules list` / `schedules get <schedule>`                  |
 | Change / pause a schedule | `minitest --json --app ID schedules update <schedule> [flags] [--from-file f.yaml]` / `pause` / `resume` |
 | Run a schedule now  | `minitest --json --app ID schedules run <schedule>` (returns the fire: started + `batchId`, or skipped + `skipReason`) |
-| Schedule history    | `minitest --json --app ID schedules fires <schedule> [--limit 5]` (verdict, new / still open / `fixed[]`, or `skipReason`) |
+| Schedule history    | `minitest --json --app ID schedules fires <schedule> [--limit 5]` (verdict, new / still open / `fixed[]`, `report`, or `skipReason`); `--report <fire>` prints one report |
+| List workspace members | `minitest --json --app ID members list [--role admin]` (members who can reach the app: email, role, user ID; who a schedule report can email) |
 | Delete a schedule   | `minitest --json --app ID schedules delete <schedule> --yes` (`schedules restore <id>` undoes) |
 | List script runs (own suites) | `minitest --json --app ID script-runs list [--status S] [--framework F] [--search Q] [--limit N] [--offset N]` |
 | Show a script run   | `minitest --json --app ID script-runs get <run_id> [--platform android\|ios]` (one line per test with each device's status, failure reasons, Minitap-side issues) |

@@ -27,7 +27,13 @@ from minitest_cli.commands.pr_inputs import (
     resolve_builds,
     send_attachments,
 )
-from minitest_cli.commands.pr_outcome import FailOn, FailOnOpt, ReportFileOpt, TimeoutOpt
+from minitest_cli.commands.pr_outcome import (
+    CommentFileOpt,
+    FailOn,
+    FailOnOpt,
+    ReportFileOpt,
+    TimeoutOpt,
+)
 from minitest_cli.commands.pr_render import console
 from minitest_cli.commands.pr_wait import WaitOptions, follow_push
 
@@ -87,6 +93,7 @@ def register(app: typer.Typer) -> None:
         ] = False,
         fail_on: FailOnOpt = FailOn.CRITICAL,
         report_file: ReportFileOpt = None,
+        comment_file: CommentFileOpt = None,
         no_wait: Annotated[
             bool, typer.Option("--no-wait", help="Start the check, print its link and exit 0.")
         ] = False,
@@ -122,7 +129,7 @@ def register(app: typer.Typer) -> None:
             body["ticketKey"] = ticket
         if files:
             body["expectedFiles"] = len(files)
-        options = WaitOptions(fail_on, report_file, timeout)
+        options = WaitOptions(fail_on, report_file, timeout, comment_file)
         with errors_exit_3():
             code = run_conductor(_run(target, builds, body, files, options, no_wait=no_wait))
         raise typer.Exit(code=code)

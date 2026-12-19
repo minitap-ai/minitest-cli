@@ -10,6 +10,7 @@ from tests.pr_backend import (
     ANDROID_BUILD,
     APP_ID,
     CHECK_ID,
+    COMMENT,
     CREATE,
     EVENTS,
     FILES,
@@ -266,6 +267,24 @@ class TestVerdict:
         assert out.read_text() == f"## Verdict: not_ready\n\n{REPORT_URL}\n"
         assert "✗ [ios]      critical   Favourite heart on each card" in result.stderr
 
+    def test_comment_file_gets_the_server_comment_of_the_push(self, context: Path, tmp_path: Path):
+        out = tmp_path / "comment.md"
+
+        result = invoke(happy("not_ready"), check_args(context, "--comment-file", str(out)))
+
+        assert result.exit_code == 1
+        assert out.read_text() == "<!-- minitest-pr-check -->\n## not_ready\n"
+
+    def test_a_missing_comment_warns_and_keeps_the_verdict(self, context: Path, tmp_path: Path):
+        out = tmp_path / "comment.md"
+        backend = happy("not_ready").on(COMMENT, httpx.Response(404, json={"detail": "x"}))
+
+        result = invoke(backend, check_args(context, "--comment-file", str(out)))
+
+        assert result.exit_code == 1
+        assert not out.exists()
+        assert "Could not read the PR comment (404)." in result.stderr
+
     def test_a_newer_push_ends_the_wait_with_3(self, context: Path):
         newer = sse(
             ("pr_check.state", {"state": "exploring", "push": 1}),
@@ -278,12 +297,14 @@ class TestVerdict:
         assert result.exit_code == 3
         assert "replaced by push 2" in result.stderr
 
-    def test_timeout_exits_3_and_says_the_check_keeps_running(self, context: Path):
+    def test_timeout_exits_3_and_says_the_check_keeps_running(self, context: Path, tmp_path: Path):
+        out = tmp_path / "comment.md"
         quiet = sse(("pr_check.state", {"state": "exploring", "push": 1}))
         backend = happy().on(EVENTS, stream(quiet, hang=True))
 
-        result = invoke(backend, check_args(context, "--timeout", "1"))
+        result = invoke(backend, check_args(context, "--timeout", "1", "--comment-file", str(out)))
 
         assert result.exit_code == 3
         assert "the check keeps running" in result.stderr
+        assert out.exists()
         assert "minitest pr wait 1482" in result.stderr

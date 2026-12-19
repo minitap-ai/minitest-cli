@@ -39,6 +39,15 @@ FailOnOpt = Annotated[
 ReportFileOpt = Annotated[
     Path | None, typer.Option("--report-file", help="Write the Markdown report to this file.")
 ]
+CommentFileOpt = Annotated[
+    Path | None,
+    typer.Option(
+        "--comment-file",
+        help="Write the short PR comment (Markdown, with a still per problem) to this file.",
+    ),
+]
+#: The server waits up to 40 s for the stills of a push that just finished.
+COMMENT_TIMEOUT = 90.0
 TimeoutOpt = Annotated[
     float | None,
     typer.Option(
@@ -88,6 +97,27 @@ async def write_markdown(
     if summary is not None:
         with summary.open("a", encoding="utf-8") as f:
             f.write(resp.text.rstrip("\n") + "\n")
+
+
+async def write_comment(
+    client: ApiClient, target: DraftTarget, check_id: str, push: int, comment_file: Path | None
+) -> None:
+    """Write the PR comment where asked; like the report, a failure here never hides the verdict."""
+    if comment_file is None:
+        return
+    params = {**target.params, "push": push}
+    try:
+        resp = await client.get(
+            check_path(check_id, "/comment.md"), params=params, timeout=COMMENT_TIMEOUT
+        )
+    except httpx.TransportError as exc:
+        warn(f"Could not read the PR comment: {format_network_error(exc)}")
+        return
+    if resp.status_code >= 400:
+        warn(f"Could not read the PR comment ({resp.status_code}).")
+        return
+    comment_file.write_text(resp.text, encoding="utf-8")
+    info(f"PR comment written to {comment_file}")
 
 
 def announce(report: dict[str, Any], code: int, url: str, *, json_mode: bool) -> None:

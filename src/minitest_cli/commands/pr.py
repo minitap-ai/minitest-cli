@@ -25,7 +25,13 @@ from minitest_cli.commands.pr_api import (
     request,
 )
 from minitest_cli.commands.pr_check import register as register_check
-from minitest_cli.commands.pr_outcome import FailOn, FailOnOpt, ReportFileOpt, TimeoutOpt
+from minitest_cli.commands.pr_outcome import (
+    CommentFileOpt,
+    FailOn,
+    FailOnOpt,
+    ReportFileOpt,
+    TimeoutOpt,
+)
 from minitest_cli.commands.pr_render import console
 from minitest_cli.commands.pr_wait import WaitOptions, follow_push
 
@@ -52,6 +58,7 @@ def wait(
     pr: PrArg,
     fail_on: FailOnOpt = FailOn.CRITICAL,
     report_file: ReportFileOpt = None,
+    comment_file: CommentFileOpt = None,
     timeout: TimeoutOpt = None,
 ) -> None:
     """Follow the PR's latest push to its verdict; same exit codes as `pr check`."""
@@ -62,7 +69,7 @@ def wait(
             url = report_url(target, report.get("reportUrl"), pr)
             if not target.json_mode:
                 console.print(f"Report: {url}")
-            options = WaitOptions(fail_on, report_file, timeout)
+            options = WaitOptions(fail_on, report_file, timeout, comment_file)
             return await follow_push(client, target, report, url, options)
 
     _, code = _run(follow)

@@ -14,6 +14,7 @@ from minitest_cli.commands.pr_outcome import (
     FailOn,
     announce,
     exit_code,
+    write_comment,
     write_markdown,
 )
 from minitest_cli.commands.pr_progress import Progress
@@ -27,6 +28,7 @@ class WaitOptions:
     fail_on: FailOn
     report_file: Path | None
     timeout: float | None
+    comment_file: Path | None = None
 
 
 async def _follow(progress: Progress, follower: Follower, timeout: float | None) -> bool:
@@ -82,6 +84,7 @@ async def follow_push(
     if "checks" in snapshot:
         progress.feed(Event(REPORT_EVENT, snapshot))
     if not progress.finished and not await _follow(progress, follower, options.timeout):
+        await write_comment(client, target, check_id, push, options.comment_file)
         console.print(
             f"[yellow]Stopped waiting after {options.timeout:.0f}s; the check keeps running."
             f" Follow it with `minitest pr wait {pr}`.[/yellow]"
@@ -99,5 +102,6 @@ async def follow_push(
         return EXIT_ERRORED
     code = exit_code(report.get("verdict"), options.fail_on)
     await write_markdown(client, target, check_id, push, options.report_file)
+    await write_comment(client, target, check_id, push, options.comment_file)
     announce(report, code, url, json_mode=target.json_mode)
     return code

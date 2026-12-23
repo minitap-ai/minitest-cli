@@ -1,0 +1,19 @@
+# Minitap Machines template (https://www.minitap.ai/docs/machines): this repo's tests and builds in a miniVM.
+#   minitap machines run --push . -- uv run pytest
+# Rebuild it after a change here: minitap machines template build
+version: 1
+name: minitest-cli
+from: dev-agents
+resources: { vcpu: 2, memory: 4GiB, disk: 16GiB }
+workdir: /home/user/work
+files:
+  - src: .
+    dest: /home/user/work
+    ignore: [.git, .venv, dist, build, .pytest_cache, .ruff_cache, "**/__pycache__", ".env*"]
+setup:
+  - sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+  - uv sync --frozen --dev
+env:
+  MINITEST_NO_AUTO_UPDATE: "1"
+egress:
+  presets: [pypi, github, ubuntu]
